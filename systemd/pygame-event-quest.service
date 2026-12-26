@@ -1,0 +1,30 @@
+[Unit]
+Description=Pygame Event Quest (FastAPI Backend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pygameapp
+Group=pygameapp
+WorkingDirectory=/opt/pygame-event-quest
+EnvironmentFile=-/opt/pygame-event-quest/.env
+# ต้องใช้ --workers 1 เสมอ เพื่อให้ RateLimit, _STUDENT_LOCKS และ Sheet Cache ทำงานในโปรเซสเดียว
+ExecStart=/opt/pygame-event-quest/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+# ความปลอดภัยเบื้องต้นของ systemd
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/pygame-event-quest
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pygame-event-quest
+
+[Install]
+WantedBy=multi-user.target
