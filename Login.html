@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#05070f" />
+<meta name="description" content="เข้าสู่ระบบ Pygame Event Quest ด้วยรหัสนักศึกษา" />
+<title>เข้าสู่ระบบ — Pygame Event Quest</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ["Prompt", "system-ui", "sans-serif"],
+          mono: ["Fira Code", "ui-monospace", "monospace"],
+        },
+        colors: {
+          neon: { cyan: "#22d3ee", blue: "#3b82f6", violet: "#a855f7", pink: "#ec4899", lime: "#a3e635" },
+          ink: { 900: "#05070f", 800: "#080b16", 700: "#0d1224" },
+        },
+        boxShadow: {
+          glow: "0 0 0 1px rgba(34,211,238,.25), 0 18px 50px -18px rgba(34,211,238,.55)",
+          card: "0 30px 80px -40px rgba(0,0,0,.95)",
+        },
+        keyframes: {
+          pulseGlow: { "0%,100%": { opacity: ".45" }, "50%": { opacity: ".9" } },
+          floaty: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-10px)" } },
+        },
+        animation: { pulseGlow: "pulseGlow 5s ease-in-out infinite", floaty: "floaty 7s ease-in-out infinite" },
+      },
+    },
+  };
+</script>
+
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #05070f;
+    --line: rgba(126, 226, 222, .15);
+    --signal: #2ee6c8;
+  }
+  body {
+    background-color: var(--ink);
+    color: #e2e8f0;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  button, a { cursor: pointer; }
+  #bg3d {
+    position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    transition: opacity .35s ease;
+  }
+  .bg-aurora {
+    position: fixed; inset: 0; z-index: -3; pointer-events: none;
+    background:
+      radial-gradient(820px 520px at 18% 0%, rgba(46,230,200,.15), transparent 60%),
+      radial-gradient(760px 500px at 88% 10%, rgba(167,139,250,.17), transparent 62%),
+      radial-gradient(900px 620px at 50% 110%, rgba(59,130,246,.13), transparent 65%);
+  }
+  .bg-grid {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .45;
+    background-image:
+      linear-gradient(rgba(148,163,184,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.06) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(circle at 50% 40%, #000 30%, transparent 80%);
+    -webkit-mask-image: radial-gradient(circle at 50% 40%, #000 30%, transparent 80%);
+  }
+  .scanlines {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .35;
+    background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(255,255,255,.022) 3px 4px);
+  }
+  .glass {
+    background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+    border: 1px solid var(--line);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  .mono-label {
+    font-family: "Fira Code", ui-monospace, monospace;
+    font-size: 10px; letter-spacing: .1em; color: rgba(125,211,200,.72);
+  }
+  .gradient-text {
+    background: linear-gradient(92deg, #2ee6c8 0%, #818cf8 48%, #d8b4fe 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .field {
+    background: rgba(2,6,23,.6);
+    border: 1px solid rgba(255,255,255,.10);
+    transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .field:focus {
+    outline: none;
+    border-color: rgba(46,230,200,.65);
+    box-shadow: 0 0 0 4px rgba(46,230,200,.12);
+    background: rgba(2,6,23,.8);
+  }
+  .field.error { border-color: rgba(244,63,94,.7); box-shadow: 0 0 0 4px rgba(244,63,94,.12); }
+  .chip { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+
+<body class="font-sans min-h-screen">
+<div class="bg-aurora"></div>
+<div id="bg3d" aria-hidden="true"></div>
+<div class="bg-grid"></div>
+<div class="scanlines"></div>
+
+<header class="border-b border-white/10 bg-ink-900/60 backdrop-blur-xl">
+  <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+    <a href="Home.html" class="flex items-center gap-2.5">
+      <span class="grid h-10 w-10 place-items-center rounded-xl border border-neon-cyan/25 bg-neon-cyan/10 text-neon-cyan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21" /></svg>
+      </span>
+      <span class="leading-tight">
+        <span class="block text-sm font-bold tracking-wide gradient-text">Pygame Event Quest</span>
+        <span class="block text-[11px] text-slate-400">วิทยาลัยเทคนิคพระนครศรีอยุธยา</span>
+      </span>
+    </a>
+    <a href="Home.html" class="ml-auto rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white">← กลับหน้าหลัก</a>
+  </div>
+</header>
+
+<main class="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_.9fr] lg:items-center lg:py-16">
+
+  <!-- Left: intro -->
+  <section class="hidden lg:block">
+    <p class="mono-label">PEQ / ACCESS CONTROL</p>
+    <h1 class="mt-5 text-4xl font-extrabold leading-tight text-white">
+      เข้าสู่ห้องปฏิบัติการ<br />
+      <span class="text-slate-400">Pygame Event Quest</span>
+    </h1>
+    <p class="mt-4 max-w-md text-sm leading-relaxed text-slate-300">
+      ใช้รหัสนักศึกษาเพื่อเข้าสู่ระบบ บันทึกความก้าวหน้า และสะสม XP จากทั้ง 6 ภารกิจ
+    </p>
+
+    <ul class="mt-8 max-w-md space-y-3">
+      <li class="flex items-start gap-3 border-b border-white/10 pb-3">
+        <span class="mono-label mt-1 shrink-0">01</span>
+        <span class="text-[13px] leading-relaxed text-slate-300">รันโค้ด Python + Pygame ในเบราว์เซอร์ได้ทันที ไม่ต้องติดตั้ง</span>
+      </li>
+      <li class="flex items-start gap-3 border-b border-white/10 pb-3">
+        <span class="mono-label mt-1 shrink-0">02</span>
+        <span class="text-[13px] leading-relaxed text-slate-300">AI ผู้ช่วยสอนให้คำใบ้และ feedback ทีละจุด</span>
+      </li>
+      <li class="flex items-start gap-3 border-b border-white/10 pb-3">
+        <span class="mono-label mt-1 shrink-0">03</span>
+        <span class="text-[13px] leading-relaxed text-slate-300">ภารกิจละ 20 XP · ไต่ระดับสู่อันดับ Hall of Fame</span>
+      </li>
+    </ul>
+
+    <div class="mt-6 max-w-md overflow-hidden rounded-2xl border border-neon-cyan/25 bg-[#060b18]/80 shadow-card backdrop-blur-md">
+      <div class="flex items-center gap-2 border-b border-white/10 px-4 py-2">
+        <span class="h-2 w-2 animate-pulse rounded-full bg-neon-cyan"></span>
+        <span class="mono-label">3D EVENT-LOOP CORE</span>
+        <span class="ml-auto font-mono text-[10px] text-slate-500">WebGL · Interactive</span>
+      </div>
+      <div id="loginCore3d" class="relative h-52 w-full" aria-hidden="true"></div>
+      <div class="border-t border-white/10 bg-black/35 px-4 py-2.5 font-mono text-[11.5px] leading-relaxed text-slate-400">
+        <p><span class="text-neon-pink">while</span> running: <span class="text-slate-500"># FIFO Event Queue</span></p>
+        <p class="pl-4"><span class="text-neon-pink">for</span> event <span class="text-neon-pink">in</span> pygame.event.<span class="text-neon-cyan">get</span>():</p>
+        <p class="pl-8"><span class="text-neon-pink">if</span> event.type == pygame.<span class="text-neon-violet">QUIT</span>: running = <span class="text-amber-300">False</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: login form -->
+  <section class="mx-auto w-full max-w-md">
+    <div class="relative">
+      <div class="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-neon-cyan/20 via-transparent to-neon-violet/20 blur-2xl animate-pulseGlow"></div>
+
+      <div class="rounded-3xl glass p-6 shadow-card transition-transform duration-200 sm:p-8" data-tilt-3d>
+        <div class="mb-6 flex items-center gap-3">
+          <span class="grid h-11 w-11 place-items-center rounded-xl border border-neon-cyan/25 bg-neon-cyan/10 text-neon-cyan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+          </span>
+          <div>
+            <p class="mono-label">STUDENT SIGN-IN</p>
+            <h2 class="mt-1 text-lg font-bold text-white">เข้าสู่ระบบนักเรียน</h2>
+          </div>
+        </div>
+
+        <form id="loginForm" novalidate autocomplete="on">
+          <label for="studentId" class="mb-2 flex items-center gap-2 text-sm font-medium text-slate-200">
+            <span class="mono-label">01</span> รหัสนักศึกษา
+          </label>
+          <div class="relative">
+            <input
+              id="studentId"
+              name="studentId"
+              type="text"
+              inputmode="numeric"
+              autocomplete="username"
+              maxlength="32"
+              placeholder="เช่น 6601234"
+              class="field w-full rounded-xl px-4 py-3.5 pr-12 font-mono text-base tracking-wider text-white placeholder:text-slate-500"
+              aria-describedby="loginError"
+              required
+            />
+            <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-mono text-[10px] text-slate-500">ID</span>
+          </div>
+
+          <label for="password" class="mb-2 mt-4 flex items-center gap-2 text-sm font-medium text-slate-200">
+            <span class="mono-label">02</span> รหัสผ่าน
+          </label>
+          <div class="relative">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              maxlength="128"
+              placeholder="รหัสผ่านที่ครูผู้สอนตั้งไว้"
+              class="field w-full rounded-xl px-4 py-3.5 pr-12 font-mono text-base tracking-wider text-white placeholder:text-slate-500"
+              aria-describedby="loginError"
+              required
+            />
+            <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-mono text-[10px] text-slate-500">PW</span>
+          </div>
+
+          <div id="loginError" class="mt-3 hidden items-start gap-2 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-[13px] leading-relaxed text-rose-200" role="alert">
+            <span class="mt-0.5">⚠️</span>
+            <span id="loginErrorMessage"></span>
+          </div>
+
+          <button id="loginSubmit" type="submit"
+                  class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue px-5 py-3.5 font-semibold text-ink-900 shadow-glow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">
+            <span id="loginSubmitLabel">เข้าสู่ระบบ</span>
+            <span id="loginSpinner" class="hidden h-4 w-4 animate-spin rounded-full border-2 border-ink-900/40 border-t-ink-900"></span>
+          </button>
+        </form>
+
+        <div class="mt-5 flex items-center gap-3">
+          <span class="h-px flex-1 bg-white/10"></span>
+          <span class="text-[11px] text-slate-500">หรือ</span>
+          <span class="h-px flex-1 bg-white/10"></span>
+        </div>
+
+        <a href="Home.html" class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl chip px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-neon-cyan/50 hover:text-white">
+          เข้าชมเนื้อหาก่อนโดยไม่บันทึกคะแนน
+        </a>
+
+        <div id="serverStatus" class="mt-5 flex items-center gap-2 rounded-xl bg-white/[.03] px-3.5 py-2.5 text-[12px] text-slate-400">
+          <span id="serverDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+          <span id="serverText">กำลังตรวจสอบเซิร์ฟเวอร์…</span>
+        </div>
+
+        <p class="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
+          ระบบตรวจรหัสผ่านกับฐานข้อมูลของผู้สอน — ไม่เก็บรหัสผ่านไว้ในเบราว์เซอร์
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------
+   * การตั้งค่า Backend URL
+   * ------------------------------------------------------------------ */
+  function resolveBackend() {
+    var configured = typeof window.BACKEND_URL === "string" ? window.BACKEND_URL.trim() : "";
+    if (configured && /^https?:\/\//i.test(configured)) return configured.replace(/\/+$/, "");
+    if (window.location.protocol === "file:") return "http://127.0.0.1:8000";
+    return "";
+  }
+  var API = resolveBackend();
+
+  function apiUrl(path) {
+    return (API ? API : "") + path;
+  }
+
+  /* ------------------------------------------------------------------
+   * DOM helpers
+   * ------------------------------------------------------------------ */
+  function el(id) { return document.getElementById(id); }
+
+  var submitButton = el("loginSubmit");
+  var submitLabel = el("loginSubmitLabel");
+  var spinner = el("loginSpinner");
+  var input = el("studentId");
+  var passwordInput = el("password");
+  var errorBox = el("loginError");
+  var errorMessage = el("loginErrorMessage");
+
+  var loginCore3d = null;
+
+  function setLoading(loading) {
+    if (submitButton) submitButton.disabled = loading;
+    if (submitLabel) submitLabel.textContent = loading ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบ";
+    if (spinner) spinner.classList.toggle("hidden", !loading);
+    if (loginCore3d) loginCore3d.setStatus(loading ? "loading" : "idle");
+  }
+
+  function showError(message) {
+    if (errorMessage) errorMessage.textContent = String(message);
+    if (errorBox) {
+      errorBox.classList.remove("hidden");
+      errorBox.classList.add("flex");
+    }
+    if (input) input.classList.add("error");
+    if (passwordInput) passwordInput.classList.add("error");
+    if (loginCore3d) loginCore3d.setStatus("error");
+  }
+
+  function clearError() {
+    if (errorBox) {
+      errorBox.classList.add("hidden");
+      errorBox.classList.remove("flex");
+    }
+    if (errorMessage) errorMessage.textContent = "";
+    if (input) input.classList.remove("error");
+    if (passwordInput) passwordInput.classList.remove("error");
+  }
+
+  /* ------------------------------------------------------------------
+   * Server status
+   * ------------------------------------------------------------------ */
+  async function checkServerHealth() {
+    var dot = el("serverDot");
+    var text = el("serverText");
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+
+    try {
+      var response = await fetch(apiUrl("/api/health"), { signal: controller ? controller.signal : undefined });
+      if (timer) clearTimeout(timer);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var data = await response.json();
+      if (dot) dot.className = "h-2 w-2 rounded-full bg-emerald-400";
+      if (text) {
+        var lessons = data && data.lessons ? data.lessons : 6;
+        text.textContent = "เชื่อมต่อเซิร์ฟเวอร์ได้ · " + lessons + " บทเรียนพร้อมใช้งาน";
+      }
+    } catch (_error) {
+      if (timer) clearTimeout(timer);
+      if (dot) dot.className = "h-2 w-2 rounded-full bg-rose-400";
+      if (text) text.textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจสอบว่า Backend ทำงานอยู่";
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Login
+   * ------------------------------------------------------------------ */
+  function persistSession(data, remember) {
+    var store = remember ? localStorage : sessionStorage;
+    var other = remember ? sessionStorage : localStorage;
+    try {
+      store.setItem("studentId", data.student_id);
+      store.setItem("studentName", data.student_name);
+      store.setItem("studentNickname", data.nickname || "");
+      store.setItem("authToken", data.token);
+      store.setItem("studentXp", String(data.xp));
+      store.setItem("studentLevel", String(data.level));
+      other.removeItem("studentId");
+      other.removeItem("studentName");
+      other.removeItem("studentNickname");
+      other.removeItem("authToken");
+      other.removeItem("studentXp");
+      other.removeItem("studentLevel");
+    } catch (_error) {
+      /* ถ้าเก็บไม่ได้ ก็ยังเข้าเกมได้ในรอบนี้ */
+    }
+  }
+
+  async function handleLogin(event) {
+    if (event) event.preventDefault();
+    clearError();
+
+    var studentId = input ? input.value.trim() : "";
+    if (!studentId) {
+      showError("กรุณากรอกรหัสนักศึกษา");
+      if (input) input.focus();
+      return;
+    }
+    if (studentId.length > 32) {
+      showError("รหัสนักศึกษาไม่ควรยาวเกิน 32 ตัวอักษร");
+      return;
+    }
+
+    var password = passwordInput ? passwordInput.value : "";
+    if (!password) {
+      showError("กรุณากรอกรหัสผ่าน");
+      if (passwordInput) passwordInput.focus();
+      return;
+    }
+    if (password.length > 128) {
+      showError("รหัสผ่านไม่ควรยาวเกิน 128 ตัวอักษร");
+      return;
+    }
+
+    setLoading(true);
+
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
+
+    try {
+      var response = await fetch(apiUrl("/api/login"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: studentId, password: password }),
+        signal: controller ? controller.signal : undefined,
+      });
+      if (timer) clearTimeout(timer);
+
+      if (response.status === 401) {
+        showError("รหัสนักศึกษาหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง");
+        setLoading(false);
+        return;
+      }
+      if (response.status === 404) {
+        showError("ไม่พบรหัสนักเรียนนี้ในระบบ กรุณาตรวจสอบรหัสอีกครั้ง หรือติดต่อครูผู้สอน");
+        setLoading(false);
+        return;
+      }
+      if (response.status === 429) {
+        var retry = 0;
+        try {
+          var limited = await response.json();
+          retry = limited && limited.retry_after ? Number(limited.retry_after) : 0;
+        } catch (_e) { retry = 0; }
+        showError("คุณพยายามเข้าสู่ระบบบ่อยเกินไป" + (retry > 0 ? " กรุณารออีก " + retry + " วินาที" : " กรุณารอสักครู่") + " แล้วลองใหม่");
+        setLoading(false);
+        return;
+      }
+      if (response.status >= 500) {
+        showError("เซิร์ฟเวอร์ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง");
+        setLoading(false);
+        return;
+      }
+      if (!response.ok) {
+        var bad = null;
+        try { bad = await response.json(); } catch (_e) { bad = null; }
+        showError((bad && bad.detail) || "เข้าสู่ระบบไม่สำเร็จ (HTTP " + response.status + ")");
+        setLoading(false);
+        return;
+      }
+
+      var data = await response.json();
+      if (!data || !data.token) {
+        showError("ข้อมูลตอบกลับผิดรูปแบบ กรุณาลองใหม่");
+        setLoading(false);
+        return;
+      }
+
+      persistSession(data, true);
+
+      if (submitLabel) submitLabel.textContent = "ยินดีต้อนรับ " + String(data.student_name || "");
+      showWelcome(data.student_name);
+      setTimeout(function () {
+        window.location.href = "Game.html";
+      }, 700);
+    } catch (error) {
+      if (timer) clearTimeout(timer);
+      setLoading(false);
+      if (error && error.name === "AbortError") {
+        showError("หมดเวลาเชื่อมต่อเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง");
+      } else {
+        showError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบเครือข่ายหรือให้ครูผู้สอนเปิด Backend");
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Welcome banner (textContent only — กัน XSS)
+   * ------------------------------------------------------------------ */
+  function showWelcome(name) {
+    if (loginCore3d) loginCore3d.setStatus("ok");
+    if (!errorBox || !errorMessage) return;
+    errorBox.className = "mt-3 flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-[13px] leading-relaxed text-emerald-200";
+    errorMessage.textContent = "ยินดีต้อนรับ " + String(name || "") + " · กำลังพาคุณเข้าสู่ห้องปฏิบัติการ…";
+    if (input) input.classList.remove("error");
+    if (passwordInput) passwordInput.classList.remove("error");
+  }
+
+  /* ------------------------------------------------------------------
+   * Init
+   * ------------------------------------------------------------------ */
+  function init() {
+    var form = el("loginForm");
+    if (form) form.addEventListener("submit", handleLogin);
+
+    if (input) {
+      input.addEventListener("input", function () {
+        if (input.value.length > 0) clearError();
+        if (loginCore3d) loginCore3d.pulseInput();
+      });
+      input.addEventListener("focus", function () { if (loginCore3d) loginCore3d.setFocus("id"); });
+      input.addEventListener("blur", function () { if (loginCore3d) loginCore3d.setFocus("idle"); });
+      input.focus();
+    }
+    if (passwordInput) {
+      passwordInput.addEventListener("input", function () {
+        if (passwordInput.value.length > 0) clearError();
+        if (loginCore3d) loginCore3d.pulseInput();
+      });
+      passwordInput.addEventListener("focus", function () { if (loginCore3d) loginCore3d.setFocus("pw"); });
+      passwordInput.addEventListener("blur", function () { if (loginCore3d) loginCore3d.setFocus("idle"); });
+    }
+
+    function boot3D() {
+      if (!window.PEQ3D) return;
+      window.PEQ3D.createAmbientBackdrop(el("bg3d"));
+      if (!loginCore3d) {
+        loginCore3d = window.PEQ3D.createLoginCore3D(el("loginCore3d"));
+      }
+      window.PEQ3D.initTiltCards(document);
+    }
+    boot3D();
+    window.addEventListener("peq3d:ready", boot3D);
+
+    checkServerHealth();
+
+    // ถ้าเคยเข้าสู่ระบบแล้ว แสดงปุ่มไปห้องแล็บทันที
+    try {
+      var existingName = localStorage.getItem("studentName") || sessionStorage.getItem("studentName");
+      if (existingName && submitLabel) {
+        submitLabel.textContent = "เข้าสู่ระบบต่อ";
+      }
+    } catch (_error) { /* ignore */ }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+<script src="vendor/three.global.min.js"></script>
+<script src="scene3d.js"></script>
+</body>
+</html>

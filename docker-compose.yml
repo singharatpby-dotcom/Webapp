@@ -1,0 +1,16 @@
+services:
+  pygame-event-quest:
+    build: .
+    container_name: pygame-event-quest
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"

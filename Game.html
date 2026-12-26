@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#05070f" />
+<meta name="description" content="ห้องปฏิบัติการ Pygame Event Quest — 6 ภารกิจ เขียนโค้ดรันในเบราว์เซอร์ ตรวจด้วย AI" />
+<title>ห้องปฏิบัติการ — Pygame Event Quest</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ["Prompt", "system-ui", "sans-serif"],
+          mono: ["Fira Code", "ui-monospace", "monospace"],
+        },
+        colors: {
+          neon: { cyan: "#22d3ee", blue: "#3b82f6", violet: "#a855f7", pink: "#ec4899", lime: "#a3e635" },
+          ink: { 900: "#05070f", 800: "#080b16", 700: "#0d1224" },
+        },
+        boxShadow: {
+          glow: "0 0 0 1px rgba(34,211,238,.25), 0 18px 50px -18px rgba(34,211,238,.55)",
+          card: "0 20px 60px -30px rgba(0,0,0,.9)",
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #05070f;
+    --line: rgba(126, 226, 222, .15);
+    --signal: #2ee6c8;
+  }
+  html, body { height: 100%; scroll-padding-top: 5rem; }
+  body {
+    background-color: var(--ink);
+    color: #e2e8f0;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  button, a { cursor: pointer; }
+  #bg3d {
+    position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    transition: opacity .35s ease;
+  }
+  .bg-aurora {
+    position: fixed; inset: 0; z-index: -3; pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 10% -10%, rgba(46,230,200,.13), transparent 60%),
+      radial-gradient(760px 480px at 92% 2%, rgba(167,139,250,.15), transparent 62%),
+      radial-gradient(900px 620px at 50% 110%, rgba(59,130,246,.11), transparent 65%);
+  }
+  .scanlines {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .3;
+    background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(255,255,255,.02) 3px 4px);
+  }
+  .glass {
+    background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+    border: 1px solid var(--line);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+  }
+  .mono-label {
+    font-family: "Fira Code", ui-monospace, monospace;
+    font-size: 10px; letter-spacing: .1em; color: rgba(125,211,200,.72);
+  }
+  .gradient-text {
+    background: linear-gradient(92deg, #2ee6c8 0%, #818cf8 48%, #d8b4fe 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .chip { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); }
+  .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgba(148,163,184,.28); border-radius: 99px; }
+  .scroll-thin::-webkit-scrollbar-thumb:hover { background: rgba(34,211,238,.5); }
+
+  .code-editor {
+    background: rgba(2,6,23,.72);
+    color: #e2e8f0;
+    caret-color: #22d3ee;
+    tab-size: 4;
+    line-height: 1.6;
+  }
+  .code-editor::selection { background: rgba(34,211,238,.3); }
+
+  .terminal-line { white-space: pre-wrap; word-break: break-word; }
+  .term-out { color: #cbd5e1; }
+  .term-err { color: #fda4af; }
+  .term-sys { color: #7dd3fc; }
+  .term-ok { color: #86efac; }
+
+  .mission-tab { transition: all .2s ease; }
+  .mission-tab.active {
+    border-color: rgba(34,211,238,.6);
+    background: linear-gradient(120deg, rgba(34,211,238,.18), rgba(168,85,247,.12));
+    color: #e0f2fe;
+  }
+  .mission-tab.done { border-color: rgba(163,230,53,.4); }
+
+  .toast-show { animation: toastIn .3s ease-out both; }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .fade-in { animation: fadeIn .35s ease-out both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .drawer { transition: transform .3s ease; }
+  .modal-open { overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+
+<body class="font-sans">
+<div class="bg-aurora"></div>
+<div id="bg3d" aria-hidden="true"></div>
+<div class="scanlines"></div>
+
+<!-- ================= TOP BAR ================= -->
+<header class="sticky top-0 z-30 border-b border-white/10 bg-ink-900/80 backdrop-blur-xl">
+  <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
+
+    <a href="Home.html" class="flex items-center gap-2.5">
+      <span class="grid h-9 w-9 place-items-center rounded-lg border border-neon-cyan/25 bg-neon-cyan/10 text-neon-cyan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21" /></svg>
+      </span>
+      <span class="hidden leading-tight sm:block">
+        <span class="block text-sm font-bold gradient-text">Event Quest</span>
+        <span class="block mono-label">ห้องปฏิบัติการ</span>
+      </span>
+    </a>
+
+    <!-- XP / Level / Progress -->
+    <div class="ml-1 flex items-center gap-2 sm:ml-3">
+      <div class="flex items-center gap-2 rounded-xl chip px-3 py-1.5">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400">Lv</span>
+        <span id="hudLevel" class="font-mono text-sm font-bold text-neon-violet">1</span>
+      </div>
+      <div class="flex items-center gap-2 rounded-xl chip px-3 py-1.5">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400">XP</span>
+        <span id="hudXp" class="font-mono text-sm font-bold text-neon-cyan">0</span>
+        <span class="text-[11px] text-slate-500">/ 120</span>
+      </div>
+      <div class="hidden items-center gap-2 rounded-xl chip px-3 py-1.5 sm:flex">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400">ภารกิจ</span>
+        <span id="hudDone" class="font-mono text-sm font-bold text-neon-lime">0</span>
+        <span class="text-[11px] text-slate-500">/ 6</span>
+      </div>
+    </div>
+
+    <div class="ml-auto flex items-center gap-2">
+      <button id="toggle3dBtn" type="button" aria-pressed="true"
+              class="hidden items-center gap-1.5 rounded-xl chip px-2.5 py-1.5 font-mono text-[11px] text-neon-cyan transition hover:border-neon-cyan/60 hover:bg-neon-cyan/10 md:inline-flex"
+              title="เปิดหรือปิดพื้นหลัง 3D">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg>
+        <span id="toggle3dLabel">3D ON</span>
+      </button>
+      <div id="syncBadge" class="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] text-slate-300" title="สถานะซิงก์กับเซิร์ฟเวอร์">
+        <span id="syncDot" class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+        <span id="syncText">ยังไม่ซิงก์</span>
+      </div>
+      <div id="backendBadge" class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] text-slate-400" title="สถานะ Backend">
+        <span id="backendDot" class="h-1.5 w-1.5 rounded-full bg-slate-500"></span>
+        <span id="backendText" class="hidden sm:inline">ตรวจสอบ…</span>
+      </div>
+      <button id="userBadge" type="button" class="hidden items-center gap-2 rounded-full chip px-3 py-1.5 text-xs transition hover:border-neon-cyan/60 hover:bg-neon-cyan/10" title="ตั้งชื่อเล่น / เปลี่ยนรหัสผ่าน">
+        <span class="h-1.5 w-1.5 rounded-full bg-neon-lime"></span>
+        <span id="userName" class="max-w-[8rem] truncate text-slate-200"></span>
+        <span id="userInitial" class="hidden"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-neon-cyan/80" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </button>
+      <a id="loginLink" href="Login.html" class="rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue px-3.5 py-2 text-xs font-semibold text-ink-900 shadow-glow transition hover:brightness-110">เข้าสู่ระบบ</a>
+      <button id="logoutBtn" type="button" class="hidden items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-500/20 hover:text-white" title="ออกจากระบบ (ล้าง Session จากเบราว์เซอร์นี้)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span class="hidden sm:inline">ออกจากระบบ</span>
+      </button>
+      <button id="resetBtn" type="button" class="rounded-xl chip px-3 py-2 text-xs text-slate-300 transition hover:border-rose-400/50 hover:text-rose-200" title="รีเซ็ตความก้าวหน้าและโค้ดทั้งหมด">รีเซ็ต</button>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-[1600px] px-3 py-4 sm:px-5">
+
+  <!-- ================= MISSION TABS ================= -->
+  <section class="mb-3">
+    <div id="missionTabs" class="scroll-thin flex gap-2 overflow-x-auto pb-1"></div>
+  </section>
+
+  <div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[.02] px-3 py-2 font-mono text-[10.5px] text-slate-400">
+    <span class="mono-label mr-1">EVENT LOOP</span>
+    <span>pygame.init()</span>
+    <span class="text-slate-600">→</span>
+    <span class="text-neon-cyan">pygame.event.get()</span>
+    <span class="text-slate-600">→</span>
+    <span>if event.type</span>
+    <span class="text-slate-600">→</span>
+    <span>pygame.display.flip()</span>
+    <span class="ml-auto hidden text-slate-500 sm:inline">mock pygame · timeout 4s</span>
+  </div>
+
+  <!-- ================= WORKSPACE ================= -->
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,.95fr)]">
+
+    <!-- LEFT: 3D Mission Reactor + mission brief -->
+    <section class="order-2 flex flex-col gap-4 xl:order-1">
+      <div class="overflow-hidden rounded-2xl glass shadow-card">
+        <div class="flex items-center gap-2 border-b border-white/10 px-4 py-2">
+          <span class="h-2 w-2 animate-pulse rounded-full bg-neon-cyan"></span>
+          <span class="mono-label">3D MISSION REACTOR</span>
+          <span id="reactorMissionTag" class="ml-auto font-mono text-[10px] text-slate-400">บทที่ 1 / 6</span>
+        </div>
+        <div id="labReactor3d" class="relative h-44 w-full bg-[#050914]/70" aria-hidden="true"></div>
+      </div>
+
+      <div id="missionBrief" class="rounded-2xl glass p-5 shadow-card"></div>
+
+      <div id="missionChecklist" class="rounded-2xl glass p-5">
+        <div class="flex items-center gap-2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-neon-cyan" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <h3 class="text-sm font-semibold text-white">เช็กลิสต์ภารกิจ</h3>
+        </div>
+        <ul id="checklistItems" class="mt-3 space-y-2"></ul>
+        <div class="mt-4 flex items-start gap-2 rounded-xl bg-white/[.03] px-3.5 py-3 text-[11.5px] leading-relaxed text-slate-400">
+          <span class="mt-0.5">💡</span>
+          <span>เขียนโค้ดให้ทำงานได้ก่อน แล้วกด "ส่งตรวจ" ให้ AI ประเมินตามเกณฑ์ของบทเรียน</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER: editor + terminal -->
+    <section class="order-1 flex min-w-0 flex-col gap-4 xl:order-2">
+      <div class="flex min-h-0 flex-col overflow-hidden rounded-2xl glass shadow-card">
+        <div class="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2.5 sm:px-4">
+          <span class="h-2.5 w-2.5 rounded-full bg-rose-400/80"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-amber-300/80"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/80"></span>
+          <span id="editorFilename" class="ml-1 font-mono text-[11px] text-slate-400">mission_1.py</span>
+          <span id="editorDirty" class="hidden rounded-md bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] text-amber-300">แก้ไขแล้ว</span>
+          <div class="ml-auto flex items-center gap-1.5">
+            <button id="runBtn" type="button" class="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-400 to-neon-lime px-3 py-1.5 text-xs font-bold text-ink-900 transition hover:brightness-110 disabled:opacity-50">
+              <span id="runIcon">▶</span><span id="runLabel">รันโค้ด</span>
+            </button>
+            <button id="resetCodeBtn" type="button" class="rounded-lg chip px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-amber-400/50 hover:text-amber-200" title="คืนโค้ดตั้งต้นของบทนี้">↺</button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <label for="codeEditor" class="sr-only">โค้ด Python</label>
+          <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"
+                    class="code-editor scroll-thin block h-[22rem] w-full resize-y border-0 px-4 py-3 font-mono text-[13px] outline-none sm:h-[24rem]"
+                    aria-label="พื้นที่เขียนโค้ด Python"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 border-t border-white/10 bg-white/[.02] px-3 py-2">
+          <span class="font-mono text-[10px] text-slate-500" id="editorStats">บรรทัด: 0 · อักขระ: 0</span>
+          <div class="ml-auto flex items-center gap-1.5">
+            <button id="gradeBtn" type="button" class="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-neon-violet to-neon-pink px-3.5 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span id="gradeLabel">ส่งตรวจ</span>
+            </button>
+            <button id="debugBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg chip px-3 py-1.5 text-xs text-slate-300 transition hover:border-neon-cyan/50 hover:text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-neon-cyan" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
+              <span>Quick Debug</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback -->
+      <div id="feedbackPanel" class="hidden rounded-2xl glass p-4 shadow-card fade-in"></div>
+
+      <!-- Terminal -->
+      <div class="flex min-h-0 flex-col overflow-hidden rounded-2xl glass shadow-card">
+        <div class="flex items-center gap-2 border-b border-white/10 px-3 py-2 sm:px-4">
+          <span class="mono-label">OUTPUT</span>
+          <h3 class="text-xs font-semibold text-slate-300">ผลลัพธ์จากเทอร์มินัล</h3>
+          <span id="termStatus" class="hidden rounded-md bg-white/5 px-2 py-0.5 font-mono text-[10px] text-slate-400"></span>
+          <button id="clearTermBtn" type="button" class="ml-auto rounded-md px-2 py-1 text-[11px] text-slate-400 transition hover:bg-white/10 hover:text-white">ล้าง</button>
+        </div>
+        <pre id="terminal" class="scroll-thin h-52 overflow-auto px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-slate-300" aria-live="polite"><span class="term-sys">พร้อมทำงาน — กด "รันโค้ด" เพื่อทดสอบภารกิจ (ครั้งแรกจะโหลด Python engine สักครู่)</span></pre>
+      </div>
+    </section>
+
+    <!-- RIGHT: AI assistant -->
+    <section class="order-3 flex min-h-0 flex-col gap-4">
+      <div class="flex h-[32rem] min-h-[26rem] flex-col overflow-hidden rounded-2xl glass shadow-card xl:h-[calc(100vh-9rem)]">
+        <div class="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+          <span class="grid h-9 w-9 place-items-center rounded-full border border-neon-cyan/30 bg-neon-cyan/10 font-mono text-[10px] font-semibold text-neon-cyan">AI</span>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-white">ครูพี่ AI</p>
+            <p class="text-[11px] text-slate-400">ผู้ช่วยสอน · ให้คำใบ้ไม่แจกเฉลย</p>
+          </div>
+          <button id="clearChatBtn" type="button" class="ml-auto rounded-lg px-2 py-1 text-[11px] text-slate-400 transition hover:bg-white/10 hover:text-white">ล้างแชท</button>
+        </div>
+
+        <div id="chatLog" class="scroll-thin flex-1 space-y-3 overflow-y-auto p-4 text-sm" aria-live="polite"></div>
+
+        <div class="border-t border-white/10 p-3">
+          <div class="mb-2 flex flex-wrap gap-1.5">
+            <button type="button" class="quick-ask rounded-lg chip px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-neon-cyan/50 hover:text-white" data-q="อธิบายแนวคิดหลักของบทนี้ให้หน่อยครับ">แนวคิดหลัก</button>
+            <button type="button" class="quick-ask rounded-lg chip px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-neon-cyan/50 hover:text-white" data-q="ฉันควรเริ่มเขียนโค้ดจากตรงไหน">เริ่มจากไหน</button>
+            <button type="button" class="quick-ask rounded-lg chip px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-neon-cyan/50 hover:text-white" data-q="ช่วยยกตัวอย่างคำสั่งที่ต้องใช้ในบทนี้">คำสั่งที่ใช้</button>
+          </div>
+          <div class="flex items-end gap-2">
+            <textarea id="chatInput" rows="1" maxlength="4000" placeholder="ถามครูพี่เรื่องบทนี้…"
+                      class="scroll-thin max-h-24 flex-1 resize-none rounded-xl border border-white/10 bg-ink-900/70 px-3 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-neon-cyan/60"></textarea>
+            <button id="chatSendBtn" type="button"
+                    class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue text-ink-900 transition hover:brightness-110 disabled:opacity-40"
+                    aria-label="ส่งข้อความ">➤</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="mt-6 text-center text-[11px] text-slate-600">
+    Pygame Event Quest · โค้ดทำงานในเบราว์เซอร์ด้วย Pyodide + MockPygame (timeout 4 วินาที) · ตรวจงานด้วย AI
+  </p>
+</main>
+
+<!-- ================= ACCOUNT SETTINGS MODAL (Nickname + Password) ================= -->
+<div id="accountModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+  <div class="relative w-full max-w-md overflow-hidden rounded-3xl glass p-6 shadow-card">
+    <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+      <div>
+        <p class="mono-label">ACCOUNT SETTINGS</p>
+        <h2 id="accountModalTitle" class="mt-0.5 text-lg font-bold text-white">ตั้งค่าบัญชีผู้ใช้งาน</h2>
+        <p id="accountStudentId" class="mt-0.5 font-mono text-[11px] text-slate-400"></p>
+      </div>
+      <button id="accountCloseBtn" type="button" class="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="ปิดหน้าต่างตั้งค่าบัญชี">✕</button>
+    </div>
+
+    <div class="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-black/30 p-1" role="tablist">
+      <button id="tabNicknameBtn" type="button" role="tab" aria-selected="true"
+              class="rounded-lg bg-neon-cyan/20 px-3 py-2 text-xs font-semibold text-neon-cyan transition">
+        ตั้งชื่อเล่น
+      </button>
+      <button id="tabPasswordBtn" type="button" role="tab" aria-selected="false"
+              class="rounded-lg px-3 py-2 text-xs font-medium text-slate-400 transition hover:text-white">
+        เปลี่ยนรหัสผ่าน
+      </button>
+    </div>
+
+    <!-- Panel 1: Nickname -->
+    <form id="nicknameForm" class="mt-5 space-y-4">
+      <div>
+        <label for="nicknameInput" class="mb-1.5 block text-xs font-medium text-slate-200">ชื่อเล่นที่แสดงในระบบ (สูงสุด 30 ตัวอักษร)</label>
+        <input id="nicknameInput" type="text" maxlength="30" placeholder="เช่น น้องบูม, CyberCat (เว้นว่างเพื่อใช้ชื่อจริง)"
+               class="w-full rounded-xl border border-white/15 bg-ink-900/75 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-neon-cyan/70" />
+        <p class="mt-1.5 text-[11px] leading-relaxed text-slate-400">ชื่อเล่นจะแสดงบนแถบเมนูและตารางผู้นำ Hall of Fame โดยไม่ทับชื่อ-นามสกุลจริงในฐานข้อมูลของครูผู้สอน</p>
+      </div>
+      <div id="nicknameMsg" class="hidden rounded-xl px-3.5 py-2.5 text-xs leading-relaxed" role="status"></div>
+      <button id="nicknameSaveBtn" type="submit"
+              class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue px-4 py-2.5 text-sm font-semibold text-ink-900 shadow-glow transition hover:brightness-110 disabled:opacity-50">
+        บันทึกชื่อเล่น
+      </button>
+    </form>
+
+    <!-- Panel 2: Change Password -->
+    <form id="passwordForm" class="mt-5 hidden space-y-3.5">
+      <div>
+        <label for="currentPwInput" class="mb-1.5 block text-xs font-medium text-slate-200">รหัสผ่านปัจจุบัน</label>
+        <input id="currentPwInput" type="password" autocomplete="current-password" maxlength="128" required
+               placeholder="กรอกรหัสผ่านปัจจุบัน"
+               class="w-full rounded-xl border border-white/15 bg-ink-900/75 px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-slate-500 focus:border-neon-cyan/70" />
+      </div>
+      <div>
+        <label for="newPwInput" class="mb-1.5 block text-xs font-medium text-slate-200">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+        <input id="newPwInput" type="password" autocomplete="new-password" minlength="4" maxlength="128" required
+               placeholder="กรอกรหัสผ่านใหม่"
+               class="w-full rounded-xl border border-white/15 bg-ink-900/75 px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-slate-500 focus:border-neon-cyan/70" />
+      </div>
+      <div>
+        <label for="confirmPwInput" class="mb-1.5 block text-xs font-medium text-slate-200">ยืนยันรหัสผ่านใหม่</label>
+        <input id="confirmPwInput" type="password" autocomplete="new-password" minlength="4" maxlength="128" required
+               placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
+               class="w-full rounded-xl border border-white/15 bg-ink-900/75 px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-slate-500 focus:border-neon-cyan/70" />
+      </div>
+      <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-400">
+        <input id="showPwToggle" type="checkbox" class="h-3.5 w-3.5 rounded accent-cyan-400" />
+        <span>แสดงรหัสผ่าน</span>
+      </label>
+      <div id="pwMsg" class="hidden rounded-xl px-3.5 py-2.5 text-xs leading-relaxed" role="status"></div>
+      <button id="pwSaveBtn" type="submit"
+              class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-neon-violet to-neon-pink px-4 py-2.5 text-sm font-semibold text-white shadow-glow transition hover:brightness-110 disabled:opacity-50">
+        บันทึกรหัสผ่านใหม่
+      </button>
+    </form>
+  </div>
+</div>
+
+<div id="toast" class="pointer-events-none fixed left-1/2 top-16 z-[60] hidden -translate-x-1/2 rounded-xl px-4 py-2.5 text-sm font-medium shadow-card"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ==================================================================
+   * การตั้งค่า Backend
+   * ================================================================== */
+  function resolveBackend() {
+    var configured = typeof window.BACKEND_URL === "string" ? window.BACKEND_URL.trim() : "";
+    if (configured && /^https?:\/\//i.test(configured)) return configured.replace(/\/+$/, "");
+    if (window.location.protocol === "file:") return "http://127.0.0.1:8000";
+    return "";
+  }
+  var API = resolveBackend();
+  function apiUrl(path) { return (API ? API : "") + path; }
+
+  /* ==================================================================
+   * Utilities
+   * ================================================================== */
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function levelForXp(xp) { return Math.floor((Number(xp) || 0) / 20) + 1; }
+
+  function el(id) { return document.getElementById(id); }
+
+  var toastTimer = null;
+  function showToast(message, tone) {
+    var node = el("toast");
+    if (!node) return;
+    node.textContent = String(message);
+    node.className = "pointer-events-none fixed left-1/2 top-16 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-sm font-medium shadow-card toast-show " +
+      (tone === "error" ? "bg-rose-500/95 text-white" : tone === "warn" ? "bg-amber-400/95 text-ink-900" : "bg-emerald-500/95 text-white");
+    node.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { node.classList.add("hidden"); }, 3800);
+  }
+
+  async function apiFetch(path, options) {
+    var opts = options || {};
+    var headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+    var response = await fetch(apiUrl(path), {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: opts.signal,
+    });
+    var data = null;
+    try { data = await response.json(); } catch (_e) { data = null; }
+    if (!response.ok) {
+      var detail = data && (data.detail || data.message);
+      if (typeof detail !== "string") detail = "เกิดข้อผิดพลาด (HTTP " + response.status + ")";
+      var error = new Error(detail);
+      error.status = response.status;
+      error.payload = data;
+      throw error;
+    }
+    return data;
+  }
+
+  /* ==================================================================
+   * Session state
+   * ================================================================== */
+  function readSession() {
+    var session = { studentId: "", studentName: "", nickname: "", token: "", xp: 0, level: 1 };
+    try {
+      var source = localStorage.getItem("studentId") ? localStorage : sessionStorage;
+      session.studentId = source.getItem("studentId") || "";
+      session.studentName = source.getItem("studentName") || "";
+      session.nickname = source.getItem("studentNickname") || "";
+      session.token = source.getItem("authToken") || "";
+      session.xp = Number(source.getItem("studentXp") || 0) || 0;
+      session.level = Number(source.getItem("studentLevel") || 0) || levelForXp(session.xp);
+    } catch (_e) { /* ignore */ }
+    return session;
+  }
+
+  function persistProfileUpdate(displayName, nickname, newToken) {
+    session.studentName = displayName;
+    session.nickname = nickname;
+    if (newToken) session.token = newToken;
+    try {
+      var store = localStorage.getItem("studentId") ? localStorage : sessionStorage;
+      store.setItem("studentName", displayName);
+      store.setItem("studentNickname", nickname);
+      if (newToken) store.setItem("authToken", newToken);
+    } catch (_e) { /* ignore */ }
+  }
+
+  function saveSessionNumbers(xp, level) {
+    try {
+      var store = localStorage.getItem("studentId") ? localStorage : sessionStorage;
+      store.setItem("studentXp", String(xp));
+      store.setItem("studentLevel", String(level));
+    } catch (_e) { /* ignore */ }
+  }
+
+  var session = readSession();
+
+  /* ==================================================================
+   * Progress  (localStorage per student)
+   * ================================================================== */
+  var progressKey = function () { return "peq_progress_" + (session.studentId || "guest"); };
+  var codeKey = function (id) { return "code_" + id + "_" + (session.studentId || "guest"); };
+
+  var state = {
+    xp: session.xp || 0,
+    level: session.level || 1,
+    completedMissions: [],
+    currentIndex: 0,
+    running: false,
+  };
+
+  function loadProgress() {
+    var defaults = {
+      xp: session.xp || 0,
+      level: session.level || 1,
+      completedMissions: [],
+    };
+    try {
+      var raw = localStorage.getItem(progressKey());
+      if (!raw) return defaults;
+      var parsed = JSON.parse(raw);
+      var completed = Array.isArray(parsed.completedMissions) ? parsed.completedMissions : [];
+      completed = completed.filter(function (n) { return Number.isInteger(n) && n >= 1 && n <= 6; });
+      var unique = Array.from(new Set(completed)).sort(function (a, b) { return a - b; });
+      var xp = Math.max(0, Math.min(120, Number(parsed.xp) || unique.length * 20));
+      return { xp: xp, level: levelForXp(xp), completedMissions: unique };
+    } catch (_e) {
+      return defaults;
+    }
+  }
+
+  function persistProgress() {
+    try {
+      localStorage.setItem(progressKey(), JSON.stringify({
+        xp: state.xp,
+        level: state.level,
+        completedMissions: state.completedMissions,
+      }));
+      saveSessionNumbers(state.xp, state.level);
+    } catch (_e) { /* ignore */ }
+  }
+
+  /* ==================================================================
+   * เนื้อหาภารกิจ 6 บท (ตรงกับ Home.html และ ans/)
+   * ================================================================== */
+  var missions = [
+    {
+      id: 1, icon: "🚀", short: "พื้นฐาน",
+      title: "พื้นฐานและแนวคิดการตรวจจับเหตุการณ์",
+      brief: "เริ่มระบบ Pygame สร้างหน้าต่างเกมขนาด 640×480 และตั้งชื่อหน้าต่างให้ถูกต้อง",
+      objectives: [
+        "เรียก pygame.init() เพื่อเริ่มต้นระบบ",
+        "สร้างหน้าต่างเกมขนาด 640×480 ด้วย pygame.display.set_mode()",
+        "ตั้งชื่อหน้าต่างด้วย pygame.display.set_caption()",
+      ],
+      hints: [
+        "pygame.init() ต้องอยู่บรรทัดแรก ๆ ก่อนใช้คำสั่งอื่น",
+        "set_mode() รับ tuple ขนาด เช่น (640, 480)",
+        "set_caption() รับสตริงชื่อหน้าต่าง",
+      ],
+      code:
+        "import pygame\n\n" +
+        "# TODO 1: เริ่มต้นระบบ Pygame ด้วย pygame.init()\n\n\n" +
+        "# TODO 2: สร้างหน้าต่างเกมขนาด 640x480 แล้วเก็บไว้ในตัวแปร screen\n\n\n" +
+        "# TODO 3: ตั้งชื่อหน้าต่างว่า \"Pygame Event Quest - Lesson 1\"\n\n\n" +
+        "# ส่วนนี้ช่วยให้เห็นผลลัพธ์ (ไม่ต้องแก้)\n" +
+        "running = True\n" +
+        "while running:\n" +
+        "    for event in pygame.event.get():\n" +
+        "        if event.type == pygame.QUIT:\n" +
+        "            running = False\n" +
+        "    pygame.display.flip()\n\n" +
+        "pygame.quit()\n",
+    },
+    {
+      id: 2, icon: "🔁", short: "คิวเหตุการณ์",
+      title: "โครงสร้างและการจัดการคิวเหตุการณ์",
+      brief: "เขียน Game Loop ที่ดึงคิวเหตุการณ์ด้วย pygame.event.get() และออกจากลูปเมื่อได้ pygame.QUIT",
+      objectives: [
+        "สร้าง Game Loop ด้วย while running",
+        "ดึงเหตุการณ์ด้วย pygame.event.get() แบบ FIFO",
+        "ตรวจ event.type == pygame.QUIT แล้วตั้ง running = False",
+        "ปิดระบบด้วย pygame.quit() หลังจบลูป",
+      ],
+      hints: [
+        "ลูปต้องวนเมื่อ running เป็น True",
+        "pygame.event.get() คืนลิสต์เหตุการณ์ทั้งหมดและล้างคิว",
+        "pygame.quit() ต้องอยู่นอกลูป",
+      ],
+      code:
+        "import pygame\n\n" +
+        "pygame.init()\n" +
+        "screen = pygame.display.set_mode((640, 480))\n" +
+        "pygame.display.set_caption(\"Pygame Event Quest - Lesson 2\")\n\n" +
+        "# TODO 1: สร้างตัวแปร running = True\n\n\n" +
+        "# TODO 2: เขียน Game Loop ด้วย while running\n" +
+        "#         - ดึงเหตุการณ์ด้วย pygame.event.get()\n" +
+        "#         - ถ้า event.type == pygame.QUIT ให้ตั้ง running = False\n" +
+        "#         - เรียก pygame.display.flip() ทุกเฟรม\n\n\n" +
+        "# TODO 3: เรียก pygame.quit() หลังจบลูป\n",
+    },
+    {
+      id: 3, icon: "⌨️", short: "คีย์บอร์ด",
+      title: "การตรวจจับเหตุการณ์จากคีย์บอร์ด",
+      brief: "ตรวจจับ KEYDOWN/KEYUP และตรวจปุ่มที่กดค้างด้วย pygame.key.get_pressed()",
+      objectives: [
+        "ตรวจ event.type == pygame.KEYDOWN และ pygame.KEYUP",
+        "อ่าน event.key เพื่อเทียบกับ pygame.K_LEFT, pygame.K_RIGHT, pygame.K_SPACE",
+        "ใช้ pygame.key.get_pressed() ตรวจปุ่มที่กดค้าง",
+      ],
+      hints: [
+        "KEYDOWN เกิดครั้งเดียวตอนกด ส่วน KEYUP เกิดตอนปล่อย",
+        "event.key เก็บค่าปุ่ม เช่น pygame.K_SPACE",
+        "get_pressed() คืนลิสต์ boolean ใช้ keys[pygame.K_LEFT]",
+      ],
+      code:
+        "import pygame\n\n" +
+        "pygame.init()\n" +
+        "screen = pygame.display.set_mode((640, 480))\n" +
+        "clock = pygame.time.Clock()\n\n" +
+        "running = True\n" +
+        "while running:\n" +
+        "    for event in pygame.event.get():\n" +
+        "        if event.type == pygame.QUIT:\n" +
+        "            running = False\n\n" +
+        "        # TODO 1: ถ้า event.type == pygame.KEYDOWN\n" +
+        "        #         ให้ตรวจ event.key ว่าเป็น K_LEFT, K_RIGHT หรือ K_SPACE แล้ว print ข้อความ\n\n\n" +
+        "        # TODO 2: ถ้า event.type == pygame.KEYUP และ event.key == pygame.K_SPACE ให้ print ว่า \"ปล่อยปุ่ม Space\"\n\n\n" +
+        "    # TODO 3: ใช้ pygame.key.get_pressed() ตรวจว่ากด K_LEFT หรือ K_RIGHT ค้างอยู่หรือไม่\n\n\n" +
+        "    pygame.display.flip()\n" +
+        "    clock.tick(60)\n\n" +
+        "pygame.quit()\n",
+    },
+    {
+      id: 4, icon: "🖱️", short: "เมาส์",
+      title: "การตรวจจับเหตุการณ์จากเมาส์",
+      brief: "ตรวจจับ MOUSEBUTTONDOWN / MOUSEBUTTONUP / MOUSEMOTION พร้อมอ่าน event.button และ event.pos",
+      objectives: [
+        "ตรวจ event.type == pygame.MOUSEBUTTONDOWN / MOUSEBUTTONUP / MOUSEMOTION",
+        "อ่าน event.button เพื่อแยกปุ่มซ้าย/ขวา",
+        "อ่านพิกัดด้วย event.pos และ pygame.mouse.get_pos()",
+      ],
+      hints: [
+        "event.button == 1 คือปุ่มซ้าย, 3 คือปุ่มขวา",
+        "event.pos เป็น tuple (x, y) ของเมาส์",
+        "pygame.mouse.get_pos() แยกได้ด้วย x, y = ...",
+      ],
+      code:
+        "import pygame\n\n" +
+        "pygame.init()\n" +
+        "screen = pygame.display.set_mode((640, 480))\n" +
+        "clock = pygame.time.Clock()\n\n" +
+        "running = True\n" +
+        "while running:\n" +
+        "    for event in pygame.event.get():\n" +
+        "        if event.type == pygame.QUIT:\n" +
+        "            running = False\n\n" +
+        "        # TODO 1: ถ้า event.type == pygame.MOUSEBUTTONDOWN ให้ตรวจ event.button\n" +
+        "        #         ถ้าเป็นปุ่มซ้าย (1) ให้ print ตำแหน่ง event.pos\n\n\n" +
+        "        # TODO 2: ถ้า event.type == pygame.MOUSEBUTTONUP ให้ print ว่าปล่อยปุ่มอะไรที่ตำแหน่งใด\n\n\n" +
+        "        # TODO 3: ถ้า event.type == pygame.MOUSEMOTION ให้ print ตำแหน่ง event.pos\n\n\n" +
+        "    # TODO 4: อ่านตำแหน่งเมาส์ปัจจุบันด้วย pygame.mouse.get_pos() แล้ว print\n\n\n" +
+        "    pygame.display.flip()\n" +
+        "    clock.tick(60)\n\n" +
+        "pygame.quit()\n",
+    },
+    {
+      id: 5, icon: "🎯", short: "การชน",
+      title: "การตรวจจับการชน (Collision Detection)",
+      brief: "สร้าง pygame.Rect และตรวจการชนด้วย colliderect() (สี่เหลี่ยมกับสี่เหลี่ยม) และ collidepoint() (จุดคลิก)",
+      objectives: [
+        "สร้าง pygame.Rect(x, y, w, h) สองอัน",
+        "ตรวจการชนระหว่างสี่เหลี่ยมด้วย colliderect()",
+        "ตรวจว่าจุดคลิกอยู่ใน rect ด้วย collidepoint(event.pos)",
+      ],
+      hints: [
+        "Rect(x, y, w, h) ใช้กำหนดสี่เหลี่ยม",
+        "colliderect(other) คืน True เมื่อทับกัน",
+        "collidepoint(event.pos) คืน True เมื่อจุดคลิกอยู่ใน rect",
+      ],
+      code:
+        "import pygame\n\n" +
+        "pygame.init()\n" +
+        "screen = pygame.display.set_mode((640, 480))\n" +
+        "clock = pygame.time.Clock()\n\n" +
+        "# TODO 1: สร้าง player = pygame.Rect(100, 200, 80, 80)\n\n\n" +
+        "# TODO 2: สร้าง target = pygame.Rect(300, 220, 80, 80)\n\n\n" +
+        "running = True\n" +
+        "while running:\n" +
+        "    for event in pygame.event.get():\n" +
+        "        if event.type == pygame.QUIT:\n" +
+        "            running = False\n\n" +
+        "        # TODO 3: ถ้า event.type == pygame.MOUSEBUTTONDOWN และคลิกปุ่มซ้าย\n" +
+        "        #         ใช้ target.collidepoint(event.pos) ตรวจว่าคลิกโดนเป้าหมาย แล้ว print ผล\n\n\n" +
+        "        # TODO 4: ถ้า event.type == pygame.MOUSEBUTTONDOWN และคลิกปุ่มขวา\n" +
+        "        #         ใช้ player.colliderect(target) ตรวจการชนระหว่างสอง rect แล้ว print ผล\n\n\n" +
+        "    pygame.display.flip()\n" +
+        "    clock.tick(60)\n\n" +
+        "pygame.quit()\n",
+    },
+    {
+      id: 6, icon: "🧠", short: "Game State",
+      title: "การประยุกต์ใช้ตรรกะเหตุการณ์และการแก้บั๊ก",
+      brief: "ใช้ state = \"PLAYING\"/\"PAUSE\" กับ K_ESCAPE พักเกม และ K_SPACE เพิ่ม score เฉพาะตอน PLAYING พร้อม Debug ด้วย print(event)",
+      objectives: [
+        "ประกาศ state = \"PLAYING\" และ score = 0 นอกลูป",
+        "กด K_ESCAPE เพื่อสลับ state ระหว่าง PLAYING และ PAUSE",
+        "กด K_SPACE เพิ่ม score เฉพาะเมื่อ state == \"PLAYING\"",
+        "ใช้ print(event) เพื่อ Debug เหตุการณ์ในคิว",
+      ],
+      hints: [
+        "ตรวจ state == \"PLAYING\" ก่อนเพิ่ม score ด้วย",
+        "K_ESCAPE ใช้สลับค่า state (PLAYING ↔ PAUSE)",
+        "print(event) ตรงต้นลูปช่วยให้เห็นเหตุการณ์ทั้งหมด",
+      ],
+      code:
+        "import pygame\n\n" +
+        "pygame.init()\n" +
+        "screen = pygame.display.set_mode((640, 480))\n" +
+        "clock = pygame.time.Clock()\n\n" +
+        "# TODO 1: ประกาศ state = \"PLAYING\" และ score = 0\n\n\n" +
+        "running = True\n" +
+        "while running:\n" +
+        "    for event in pygame.event.get():\n" +
+        "        # TODO 2: ใช้ print(event) เพื่อดูเหตุการณ์ที่เข้ามา (เพื่อการ Debug)\n\n\n" +
+        "        if event.type == pygame.QUIT:\n" +
+        "            running = False\n\n" +
+        "        if event.type == pygame.KEYDOWN:\n" +
+        "            # TODO 3: ถ้า event.key == pygame.K_ESCAPE ให้สลับ state ระหว่าง \"PLAYING\" และ \"PAUSE\"\n\n\n" +
+        "            # TODO 4: ถ้า event.key == pygame.K_SPACE และ state == \"PLAYING\"\n" +
+        "            #         ให้ score = score + 1 แล้ว print ค่า score\n\n\n" +
+        "    pygame.display.flip()\n" +
+        "    clock.tick(60)\n\n" +
+        "pygame.quit()\n",
+    },
+  ];
+
+  /* ==================================================================
+   * Worker management (Pyodide + 4s timeout)
+   * ================================================================== */
+  var worker = null;
+  var workerBusy = false;
+  var runTimeout = null;
+  var pendingResolve = null;
+  var workerReady = false;
+  var RUN_TIMEOUT_MS = 4000;
+
+  function createWorker() {
+    try {
+      worker = new Worker("pyodide-worker.js");
+      workerReady = false;
+      worker.onmessage = handleWorkerMessage;
+      worker.onerror = function (event) {
+        appendTerminal("ไม่สามารถโหลด Python engine ได้: " + (event && event.message ? event.message : "worker error"), "err");
+        finishRun(false);
+      };
+      return worker;
+    } catch (error) {
+      appendTerminal("เบราว์เซอร์ไม่รองรับ Web Worker หรือโหลดไฟล์ worker ไม่ได้: " + (error.message || error), "err");
+      worker = null;
+      return null;
+    }
+  }
+
+  function terminateWorker() {
+    if (worker) {
+      try { worker.terminate(); } catch (_e) { /* ignore */ }
+      worker = null;
+    }
+    workerReady = false;
+  }
+
+  function handleWorkerMessage(event) {
+    var data = event.data || {};
+    if (data.type === "status") {
+      appendTerminal(data.message, "sys");
+      return;
+    }
+    if (data.type === "engine-ready") {
+      workerReady = true;
+      return;
+    }
+    if (data.type === "result") {
+      clearTimeout(runTimeout);
+      runTimeout = null;
+      renderRunResult(data);
+      finishRun(Boolean(data.ok));
+    }
+  }
+
+  function renderRunResult(data) {
+    if (data.stdout) {
+      data.stdout.split("\n").forEach(function (line) {
+        if (line.length) appendTerminal(line, "out");
+      });
+    }
+    if (data.stderr) {
+      data.stderr.split("\n").forEach(function (line) {
+        if (line.length) appendTerminal(line, "err");
+      });
+    }
+    if (data.report && typeof data.report === "object") {
+      var frames = data.report.frames || 0;
+      var events = Array.isArray(data.report.events) ? data.report.events.length : 0;
+      appendTerminal("● จบการทำงาน — frames: " + frames + " · events ที่ประมวลผล: " + events, "ok");
+      if (frames === 0) {
+        appendTerminal("⚠ ไม่พบการเรียก pygame.display.flip() หรือ clock.tick() — ตรวจว่า Game Loop ทำงานจริง", "err");
+      }
+    }
+    if (data.error) {
+      appendTerminal("✖ " + data.error, "err");
+      lastTraceback = String(data.error);
+      if (labReactor3d) labReactor3d.triggerEvent("error");
+    } else if (data.ok) {
+      if (labReactor3d) labReactor3d.triggerEvent("run");
+    }
+  }
+
+  var lastTraceback = "";
+
+  function appendTerminal(text, kind) {
+    var term = el("terminal");
+    if (!term) return;
+    var span = document.createElement("span");
+    span.className = "terminal-line block " + (kind === "err" ? "term-err" : kind === "sys" ? "term-sys" : kind === "ok" ? "term-ok" : "term-out");
+    span.textContent = String(text);
+    term.appendChild(span);
+    term.appendChild(document.createTextNode("\n"));
+    term.scrollTop = term.scrollHeight;
+  }
+
+  function clearTerminal() {
+    var term = el("terminal");
+    if (term) term.textContent = "";
+  }
+
+  function setRunning(running) {
+    state.running = running;
+    workerBusy = running;
+    var runBtn = el("runBtn");
+    var runLabel = el("runLabel");
+    var runIcon = el("runIcon");
+    if (runBtn) runBtn.disabled = running;
+    if (runLabel) runLabel.textContent = running ? "กำลังรัน…" : "รันโค้ด";
+    if (runIcon) runIcon.textContent = running ? "⏳" : "▶";
+    var termStatus = el("termStatus");
+    if (termStatus) {
+      termStatus.classList.toggle("hidden", !running);
+      termStatus.textContent = running ? "running…" : "";
+    }
+  }
+
+  function finishRun(ok) {
+    setRunning(false);
+    if (runTimeout) { clearTimeout(runTimeout); runTimeout = null; }
+  }
+
+  function runCode() {
+    if (workerBusy) return;
+    var editor = el("codeEditor");
+    if (!editor) return;
+    var code = editor.value;
+    if (!code.trim()) {
+      showToast("ยังไม่มีโค้ดให้รัน", "warn");
+      return;
+    }
+
+    clearTerminal();
+    lastTraceback = "";
+    appendTerminal("กำลังรันโค้ดของบทที่ " + missions[state.currentIndex].id + "…", "sys");
+    setRunning(true);
+    if (labReactor3d) labReactor3d.triggerEvent("run");
+
+    if (!worker) createWorker();
+    if (!worker) { finishRun(false); return; }
+
+    // ตั้ง timeout 4 วินาที — ถ้าเกินให้ terminate แล้วสร้างใหม่
+    runTimeout = setTimeout(function () {
+      appendTerminal("⏱ หมดเวลา 4 วินาที (อาจเกิด Infinite Loop) — กำลังหยุดและเริ่ม engine ใหม่…", "err");
+      lastTraceback = "TimeoutError: โค้ดใช้เวลานานเกิน 4 วินาที (อาจมีลูปไม่สิ้นสุด)";
+      terminateWorker();
+      createWorker();
+      finishRun(false);
+      showToast("โค้ดทำงานนานเกิน 4 วินาที — ตรวจสอบลูป while ของคุณ", "error");
+    }, RUN_TIMEOUT_MS);
+
+    try {
+      worker.postMessage({ type: "run", code: code, lesson: missions[state.currentIndex].id });
+    } catch (error) {
+      clearTimeout(runTimeout);
+      appendTerminal("ส่งโค้ดเข้า worker ไม่สำเร็จ: " + (error.message || error), "err");
+      finishRun(false);
+    }
+  }
+
+  /* ==================================================================
+   * Mission rendering
+   * ================================================================== */
+  function renderTabs() {
+    var tabs = el("missionTabs");
+    if (!tabs) return;
+    tabs.innerHTML = missions.map(function (mission, index) {
+      var done = state.completedMissions.indexOf(mission.id) !== -1;
+      var active = index === state.currentIndex;
+      return '<button type="button" data-index="' + index + '" class="mission-tab chip flex min-w-[7.5rem] shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-left ' +
+        (active ? "active" : "") + (done ? " done" : "") + '">' +
+        '<span class="text-base">' + mission.icon + "</span>" +
+        '<span class="min-w-0"><span class="block font-mono text-[10px] text-slate-400">บทที่ ' + mission.id + "</span>" +
+        '<span class="block truncate text-[12px] font-medium text-slate-200">' + escapeHtml(mission.short) + "</span></span>" +
+        (done ? '<span class="ml-auto text-neon-lime">✓</span>' : "") +
+      "</button>";
+    }).join("");
+
+    tabs.querySelectorAll(".mission-tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        switchMission(Number(btn.getAttribute("data-index")));
+      });
+    });
+  }
+
+  function renderBrief() {
+    var box = el("missionBrief");
+    if (!box) return;
+    var mission = missions[state.currentIndex];
+    var done = state.completedMissions.indexOf(mission.id) !== -1;
+
+    box.innerHTML =
+      '<div class="flex items-start gap-3">' +
+        '<span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-neon-cyan/25 to-neon-violet/25 text-xl">' + mission.icon + "</span>" +
+        '<div class="min-w-0">' +
+          '<p class="font-mono text-[10px] uppercase tracking-wider text-slate-400">ภารกิจบทที่ ' + mission.id + " · 20 XP</p>" +
+          '<h2 class="mt-1 text-[15px] font-bold leading-snug text-white">' + escapeHtml(mission.title) + "</h2>" +
+        "</div>" +
+        (done ? '<span class="ml-auto shrink-0 rounded-md bg-neon-lime/15 px-2 py-1 text-[10px] font-semibold text-neon-lime">ผ่านแล้ว ✓</span>' : "") +
+      "</div>" +
+      '<p class="mt-3 text-[13px] leading-relaxed text-slate-300">' + escapeHtml(mission.brief) + "</p>" +
+      '<div class="mt-3 rounded-xl bg-neon-cyan/[.07] px-3.5 py-3">' +
+        '<p class="text-[11px] font-semibold uppercase tracking-wider text-neon-cyan">คำใบ้</p>' +
+        '<ul class="mt-1.5 space-y-1">' +
+        mission.hints.map(function (hint) {
+          return '<li class="flex gap-2 text-[12px] leading-relaxed text-slate-300"><span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-neon-cyan/70"></span><span>' + escapeHtml(hint) + "</span></li>";
+        }).join("") +
+        "</ul></div>";
+
+    var list = el("checklistItems");
+    if (list) {
+      list.innerHTML = mission.objectives.map(function (obj) {
+        return '<li class="flex items-start gap-2 text-[12.5px] leading-relaxed text-slate-300">' +
+          '<span class="mt-1 grid h-4 w-4 shrink-0 place-items-center rounded border border-white/20 text-[9px] text-slate-500">○</span>' +
+          "<span>" + escapeHtml(obj) + "</span></li>";
+      }).join("");
+    }
+
+    var filename = el("editorFilename");
+    if (filename) filename.textContent = "mission_" + mission.id + ".py";
+  }
+
+  function loadEditorForMission() {
+    var editor = el("codeEditor");
+    if (!editor) return;
+    var mission = missions[state.currentIndex];
+    var saved = null;
+    try { saved = localStorage.getItem(codeKey(mission.id)); } catch (_e) { saved = null; }
+    editor.value = saved !== null && saved !== "" ? saved : mission.code;
+    updateEditorStats();
+    updateDirty(false);
+  }
+
+  function updateEditorStats() {
+    var editor = el("codeEditor");
+    var stats = el("editorStats");
+    if (!editor || !stats) return;
+    var text = editor.value || "";
+    var lines = text.split("\n").length;
+    stats.textContent = "บรรทัด: " + lines + " · อักขระ: " + text.length;
+  }
+
+  var dirtyFlag = false;
+  function updateDirty(dirty) {
+    dirtyFlag = dirty;
+    var node = el("editorDirty");
+    if (node) node.classList.toggle("hidden", !dirty);
+  }
+
+  function saveCurrentCode() {
+    var editor = el("codeEditor");
+    if (!editor) return;
+    var mission = missions[state.currentIndex];
+    try { localStorage.setItem(codeKey(mission.id), editor.value); } catch (_e) { /* ignore */ }
+  }
+
+  function switchMission(index) {
+    if (index === state.currentIndex) return;
+    saveCurrentCode();
+    state.currentIndex = Math.max(0, Math.min(missions.length - 1, index));
+    renderTabs();
+    renderBrief();
+    loadEditorForMission();
+    hideFeedback();
+    updateMissionQuery();
+    renderChatLog();
+    syncReactor3D();
+  }
+
+  function updateMissionQuery() {
+    try {
+      var url = new URL(window.location.href);
+      url.searchParams.set("lesson", String(missions[state.currentIndex].id));
+      window.history.replaceState({}, "", url.toString());
+    } catch (_e) { /* ignore */ }
+  }
+
+  /* ==================================================================
+   * HUD / progress
+   * ================================================================== */
+  var labReactor3d = null;
+  function syncReactor3D() {
+    var tag = el("reactorMissionTag");
+    if (tag) tag.textContent = "บทที่ " + missions[state.currentIndex].id + " / " + missions.length;
+    if (labReactor3d) labReactor3d.setMission(state.currentIndex, state.completedMissions);
+  }
+
+  function renderHud() {
+    var levelEl = el("hudLevel");
+    var xpEl = el("hudXp");
+    var doneEl = el("hudDone");
+    if (levelEl) levelEl.textContent = String(state.level);
+    if (xpEl) xpEl.textContent = String(state.xp);
+    if (doneEl) doneEl.textContent = String(state.completedMissions.length);
+    syncReactor3D();
+  }
+
+  function setSyncStatus(kind, message) {
+    var badge = el("syncBadge");
+    var dot = el("syncDot");
+    var text = el("syncText");
+    if (!badge) return;
+    badge.classList.remove("hidden");
+    badge.classList.add("flex");
+    if (text) text.textContent = message;
+    if (dot) {
+      dot.className = "h-1.5 w-1.5 rounded-full " +
+        (kind === "ok" ? "bg-emerald-400" : kind === "warn" ? "bg-amber-400" : kind === "err" ? "bg-rose-400" : "bg-slate-400");
+    }
+  }
+
+  function recordMissionComplete(lessonId) {
+    if (state.completedMissions.indexOf(lessonId) === -1) {
+      state.completedMissions.push(lessonId);
+      state.completedMissions.sort(function (a, b) { return a - b; });
+      state.xp = Math.min(120, state.completedMissions.length * 20);
+      state.level = levelForXp(state.xp);
+    }
+    persistProgress();
+    renderHud();
+    renderTabs();
+  }
+
+  async function syncProgressWithBackend() {
+    if (!session.token) {
+      setSyncStatus("warn", "ยังไม่เข้าสู่ระบบ — บันทึกเฉพาะในเครื่อง");
+      return;
+    }
+    setSyncStatus("warn", "กำลังซิงก์…");
+    try {
+      var data = await apiFetch("/api/progress", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + session.token },
+        body: { completed_missions: state.completedMissions },
+      });
+      if (data && typeof data.xp === "number") {
+        state.xp = data.xp;
+        state.level = data.level;
+        state.completedMissions = Array.isArray(data.completed_missions) ? data.completed_missions : state.completedMissions;
+        persistProgress();
+        renderHud();
+      }
+      if (data && data.synced) {
+        setSyncStatus("ok", "ซิงก์แล้ว · Lv." + state.level);
+      } else {
+        setSyncStatus("warn", "บันทึกในเครื่องแล้ว (เซิร์ฟเวอร์ยังไม่ยืนยัน)");
+      }
+    } catch (error) {
+      if (error.status === 401) {
+        setSyncStatus("warn", "session หมดอายุ — เข้าสู่ระบบใหม่");
+      } else {
+        setSyncStatus("err", "ซิงก์ไม่สำเร็จ");
+      }
+    }
+  }
+
+  /* โหลดความก้าวหน้าล่าสุดจากเซิร์ฟเวอร์ตอนเปิดหน้า
+     (localStorage อาจเก่ากว่า — ให้ยูเนียน อ่านแล้วไม่ลดคะแนน) */
+  async function hydrateProgressFromBackend() {
+    if (!session.token) {
+      setSyncStatus("warn", "ยังไม่เข้าสู่ระบบ — บันทึกเฉพาะในเครื่อง");
+      return;
+    }
+    setSyncStatus("warn", "กำลังอัปเดตคะแนนจากเซิร์ฟเวอร์…");
+    try {
+      var data = await apiFetch("/api/progress", {
+        method: "GET",
+        headers: { "Authorization": "Bearer " + session.token },
+      });
+      if (data && typeof data.xp === "number") {
+        state.xp = Math.max(state.xp || 0, data.xp);
+        state.completedMissions = Array.from(
+          new Set((state.completedMissions || []).concat(data.completed_missions || []))
+        ).sort(function (a, b) { return a - b; });
+        state.level = levelForXp(state.xp);
+        persistProgress();
+        renderHud();
+        renderTabs();
+        setSyncStatus("ok", "ซิงก์แล้ว · Lv." + state.level);
+      }
+    } catch (error) {
+      if (error.status === 401) setSyncStatus("warn", "session หมดอายุ — เข้าสู่ระบบใหม่");
+      else setSyncStatus("warn", "ออฟไลน์ — ใช้คะแนนในเครื่อง");
+    }
+  }
+
+  /* ==================================================================
+   * Feedback panel
+   * ================================================================== */
+  function hideFeedback() {
+    var panel = el("feedbackPanel");
+    if (panel) {
+      panel.classList.add("hidden");
+      panel.innerHTML = "";
+    }
+  }
+
+  function showFeedback(result, lessonId) {
+    var panel = el("feedbackPanel");
+    if (!panel) return;
+
+    var passed = Boolean(result.isCorrect);
+    var score = Number(result.scorePercentage) || 0;
+    var hint = result.hint ? String(result.hint) : "";
+
+    panel.className = "rounded-2xl p-4 shadow-card fade-in " +
+      (passed ? "border border-emerald-400/40 bg-emerald-400/10" : "border border-amber-400/40 bg-amber-400/10");
+    panel.classList.remove("hidden");
+
+    panel.innerHTML =
+      '<div class="flex items-center gap-2">' +
+        '<span class="text-lg">' + (passed ? "✅" : "🧐") + "</span>" +
+        '<h3 class="text-sm font-bold ' + (passed ? "text-emerald-200" : "text-amber-200") + '">' + (passed ? "ผ่านภารกิจ!" : "ยังไม่ผ่าน — ลองอีกครั้ง") + "</h3>" +
+        '<span class="ml-auto rounded-md bg-white/10 px-2.5 py-1 font-mono text-xs text-white">' + score + "%</span>" +
+      "</div>" +
+      '<div class="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ' +
+        (passed ? "bg-emerald-400" : "bg-amber-400") + '" style="width:' + Math.max(0, Math.min(100, score)) + '%"></div></div>' +
+      (result.summary ? '<p class="mt-3 text-[13px] font-medium text-white">' + escapeHtml(result.summary) + "</p>" : "") +
+      (result.feedback ? '<p class="mt-1.5 whitespace-pre-wrap text-[12.5px] leading-relaxed text-slate-200">' + escapeHtml(result.feedback) + "</p>" : "") +
+      (hint ? '<div class="mt-3 flex items-start gap-2 rounded-xl bg-black/25 px-3.5 py-2.5"><span>💡</span><p class="text-[12px] leading-relaxed text-slate-300"><span class="font-semibold text-neon-cyan">คำใบ้: </span>' + escapeHtml(hint) + "</p></div>" : "");
+
+    if (passed) {
+      if (labReactor3d) labReactor3d.triggerEvent("pass");
+      recordMissionComplete(lessonId);
+      showToast("ภารกิจบทที่ " + lessonId + " ผ่านแล้ว · +20 XP", "success");
+      if (result.progress) {
+        if (typeof result.progress.xp === "number") {
+          state.xp = result.progress.xp;
+          state.level = result.progress.level;
+          state.completedMissions = Array.isArray(result.progress.completed_missions) ? result.progress.completed_missions : state.completedMissions;
+          persistProgress();
+          renderHud();
+        }
+        if (result.progress.synced) setSyncStatus("ok", "อัปเดตคะแนนบนเซิร์ฟเวอร์แล้ว");
+      }
+      syncProgressWithBackend();
+    } else {
+      if (labReactor3d) labReactor3d.triggerEvent("warn");
+      showToast("ยังไม่ผ่าน ลองปรับโค้ดตามคำแนะนำ", "warn");
+    }
+  }
+
+  /* ==================================================================
+   * AI: grade + debug
+   * ================================================================== */
+  var grading = false;
+  async function gradeCode() {
+    if (grading) return;
+    var editor = el("codeEditor");
+    if (!editor) return;
+    var code = editor.value;
+    if (!code.trim()) {
+      showToast("เขียนโค้ดก่อนส่งตรวจครับ", "warn");
+      return;
+    }
+
+    saveCurrentCode();
+    grading = true;
+    var gradeBtn = el("gradeBtn");
+    var gradeLabel = el("gradeLabel");
+    if (gradeBtn) gradeBtn.disabled = true;
+    if (gradeLabel) gradeLabel.textContent = "กำลังตรวจ…";
+
+    var mission = missions[state.currentIndex];
+    var headers = {};
+    if (session.token) headers["Authorization"] = "Bearer " + session.token;
+
+    try {
+      var result = await apiFetch("/grade-code", {
+        method: "POST",
+        headers: headers,
+        body: { lesson_number: mission.id, student_code: code },
+      });
+      showFeedback(result, mission.id);
+    } catch (error) {
+      if (error.status === 429) {
+        showToast(error.message || "ส่งตรวจถี่เกินไป กรุณารอสักครู่", "error");
+      } else {
+        showToast(error.message || "ตรวจโค้ดไม่สำเร็จ", "error");
+      }
+      var panel = el("feedbackPanel");
+      if (panel) {
+        panel.className = "rounded-2xl border border-rose-400/40 bg-rose-400/10 p-4 shadow-card fade-in";
+        panel.classList.remove("hidden");
+        panel.innerHTML = '<p class="text-sm font-semibold text-rose-200">⚠ ตรวจโค้ดไม่สำเร็จ</p>' +
+          '<p class="mt-1 text-[12.5px] leading-relaxed text-slate-300">' + escapeHtml(error.message || "กรุณาลองใหม่อีกครั้ง") + "</p>" +
+          '<p class="mt-2 text-[12px] text-slate-400">ลองกด "รันโค้ด" เพื่อเช็กว่าโค้ดทำงานได้ก่อน แล้วส่งตรวจอีกครั้ง</p>';
+      }
+    } finally {
+      grading = false;
+      if (gradeBtn) gradeBtn.disabled = false;
+      if (gradeLabel) gradeLabel.textContent = "ส่งตรวจ";
+    }
+  }
+
+  var debugging = false;
+  async function quickDebug() {
+    if (debugging) return;
+    var editor = el("codeEditor");
+    if (!editor) return;
+    var code = editor.value || "";
+    var traceback = lastTraceback || "";
+
+    if (!traceback) {
+      showToast("ยังไม่มี Error ที่บันทึกไว้ — กด \"รันโค้ด\" ก่อน", "warn");
+      return;
+    }
+
+    debugging = true;
+    var debugBtn = el("debugBtn");
+    if (debugBtn) debugBtn.textContent = "กำลังวิเคราะห์…";
+    appendTerminal("ส่ง Traceback ให้ AI วิเคราะห์…", "sys");
+
+    try {
+      var result = await apiFetch("/debug-error", {
+        method: "POST",
+        body: { student_code: code, error_traceback: traceback },
+      });
+      var panel = el("feedbackPanel");
+      if (panel) {
+        panel.className = "rounded-2xl border border-neon-cyan/40 bg-neon-cyan/10 p-4 shadow-card fade-in";
+        panel.classList.remove("hidden");
+        panel.innerHTML =
+          '<div class="flex items-center gap-2"><span class="text-lg">🐞</span><h3 class="text-sm font-bold text-neon-cyan">Quick Debug</h3></div>' +
+          '<p class="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-slate-200">' + escapeHtml(result.debug_advice || "") + "</p>" +
+          (result.hint ? '<div class="mt-3 flex items-start gap-2 rounded-xl bg-black/25 px-3.5 py-2.5"><span>💡</span><p class="text-[12px] leading-relaxed text-slate-300"><span class="font-semibold text-neon-cyan">คำใบ้: </span>' + escapeHtml(result.hint) + "</p></div>" : "");
+      }
+      showToast("วิเคราะห์ Error เสร็จแล้ว", "success");
+    } catch (error) {
+      showToast(error.message || "วิเคราะห์ไม่สำเร็จ", "error");
+    } finally {
+      debugging = false;
+      if (debugBtn) debugBtn.textContent = "🐞 Quick Debug";
+    }
+  }
+
+  /* ==================================================================
+   * AI chat
+   * ================================================================== */
+  var chatState = { history: [], busy: false };
+
+  function chatStorageKey() {
+    return "peq_chat_" + (session.studentId || "guest");
+  }
+
+  function loadChatHistory() {
+    try {
+      var raw = sessionStorage.getItem(chatStorageKey());
+      var parsed = raw ? JSON.parse(raw) : [];
+      chatState.history = Array.isArray(parsed) ? parsed.slice(-40) : [];
+    } catch (_e) {
+      chatState.history = [];
+    }
+  }
+
+  function saveChatHistory() {
+    try { sessionStorage.setItem(chatStorageKey(), JSON.stringify(chatState.history.slice(-40))); } catch (_e) { /* ignore */ }
+  }
+
+  function renderChatLog() {
+    var log = el("chatLog");
+    if (!log) return;
+
+    if (chatState.history.length === 0) {
+      var mission = missions[state.currentIndex];
+      log.innerHTML = '<div class="rounded-xl bg-white/[.04] p-3 text-[12.5px] leading-relaxed text-slate-300">' +
+        "สวัสดีครับ! ผมคือครูพี่ AI 👋<br />ตอนนี้คุณอยู่ <span class=\"text-neon-cyan\">บทที่ " + mission.id + " — " + escapeHtml(mission.title) + "</span><br />" +
+        "สงสัยตรงไหนถามได้เลยครับ ผมจะให้คำใบ้เพื่อให้คุณคิดเองได้</div>";
+      return;
+    }
+
+    log.innerHTML = chatState.history.map(function (message) {
+      var isUser = message.role === "user";
+      return '<div class="flex ' + (isUser ? "justify-end" : "justify-start") + '">' +
+        '<div class="max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed ' +
+        (isUser ? "bg-neon-blue/25 text-slate-100" : "bg-white/[.06] text-slate-200") + '">' +
+        escapeHtml(message.content) + "</div></div>";
+    }).join("");
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function appendChat(role, content) {
+    chatState.history.push({ role: role, content: String(content) });
+    chatState.history = chatState.history.slice(-40);
+    saveChatHistory();
+    renderChatLog();
+  }
+
+  function setChatBusy(busy) {
+    chatState.busy = busy;
+    var send = el("chatSendBtn");
+    var input = el("chatInput");
+    if (send) send.disabled = busy;
+    if (input) input.disabled = busy;
+    if (send) send.textContent = busy ? "…" : "➤";
+  }
+
+  async function sendChat(presetText) {
+    if (chatState.busy) return;
+    var input = el("chatInput");
+    var text = typeof presetText === "string" ? presetText.trim() : (input ? input.value.trim() : "");
+    if (!text) return;
+    if (text.length > 4000) { showToast("ข้อความยาวเกิน 4000 ตัวอักษร", "warn"); return; }
+
+    appendChat("user", text);
+    if (input && typeof presetText !== "string") {
+      input.value = "";
+      input.style.height = "auto";
+    }
+    setChatBusy(true);
+
+    var log = el("chatLog");
+    var typing = document.createElement("div");
+    typing.id = "chatTyping";
+    typing.className = "flex justify-start";
+    typing.innerHTML = '<div class="rounded-2xl bg-white/[.06] px-3.5 py-2.5 text-[12.5px] text-slate-400">ครูพี่กำลังพิมพ์…</div>';
+    if (log) { log.appendChild(typing); log.scrollTop = log.scrollHeight; }
+
+    try {
+      var data = await apiFetch("/chat", {
+        method: "POST",
+        body: { message: text, current_lesson: missions[state.currentIndex].id },
+      });
+      var reply = data && data.reply ? String(data.reply) : "ครูพี่ยังตอบไม่ได้ในตอนนี้ครับ";
+      appendChat("assistant", reply);
+    } catch (error) {
+      appendChat("assistant", "ขออภัยครับ ระบบ AI ไม่พร้อมใช้งานชั่วคราว (" + (error.message || "เชื่อมต่อไม่ได้") + ")");
+      showToast(error.message || "ส่งข้อความไม่สำเร็จ", "error");
+    } finally {
+      var still = el("chatTyping");
+      if (still) still.remove();
+      setChatBusy(false);
+    }
+  }
+
+  /* ==================================================================
+   * Health check
+   * ================================================================== */
+  async function checkHealth() {
+    var dot = el("backendDot");
+    var text = el("backendText");
+    try {
+      var response = await fetch(apiUrl("/api/health"), { signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var data = await response.json();
+      if (dot) dot.className = "h-1.5 w-1.5 rounded-full bg-emerald-400";
+      if (text) text.textContent = "Backend online";
+      var badge = el("backendBadge");
+      if (badge) { badge.classList.remove("border-white/15", "bg-white/5"); badge.classList.add("border-emerald-400/30", "bg-emerald-400/10", "text-emerald-300"); }
+      return data;
+    } catch (_error) {
+      if (dot) dot.className = "h-1.5 w-1.5 rounded-full bg-rose-400";
+      if (text) text.textContent = "Backend offline";
+      var badge2 = el("backendBadge");
+      if (badge2) { badge2.classList.remove("border-white/15", "bg-white/5"); badge2.classList.add("border-rose-400/30", "bg-rose-400/10", "text-rose-300"); }
+      return null;
+    }
+  }
+
+  /* ==================================================================
+   * User badge
+   * ================================================================== */
+  function renderUser() {
+    var badge = el("userBadge");
+    var nameEl = el("userName");
+    var loginLink = el("loginLink");
+    var logoutBtn = el("logoutBtn");
+    var loggedIn = Boolean(session.studentName || session.studentId || session.token);
+    if (loggedIn) {
+      if (badge) { badge.classList.remove("hidden"); badge.classList.add("flex"); }
+      if (nameEl) nameEl.textContent = session.studentName || session.studentId;
+      if (loginLink) loginLink.classList.add("hidden");
+      if (logoutBtn) { logoutBtn.classList.remove("hidden"); logoutBtn.classList.add("inline-flex"); }
+    } else {
+      if (badge) { badge.classList.add("hidden"); badge.classList.remove("flex"); }
+      if (logoutBtn) { logoutBtn.classList.add("hidden"); logoutBtn.classList.remove("inline-flex"); }
+      if (loginLink) {
+        loginLink.classList.remove("hidden");
+        loginLink.textContent = "เข้าสู่ระบบ";
+      }
+    }
+  }
+
+  function handleLogout() {
+    var displayName = session.studentName || session.studentId || "ผู้ใช้งานปัจจุบัน";
+    var ok = window.confirm(
+      "ต้องการออกจากระบบของ " + displayName + " หรือไม่?\n\n" +
+      "• ระบบจะล้างข้อมูลการเข้าสู่ระบบ (Session) ออกจากเบราว์เซอร์นี้\n" +
+      "• คะแนน XP และบทเรียนที่ผ่านแล้วจะยังคงบันทึกอยู่บนเซิร์ฟเวอร์"
+    );
+    if (!ok) return;
+
+    saveCurrentCode();
+    var oldId = session.studentId || "";
+    var authKeys = ["studentId", "studentName", "studentNickname", "authToken", "studentXp", "studentLevel"];
+    try {
+      authKeys.forEach(function (key) {
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
+      });
+      if (oldId) {
+        sessionStorage.removeItem("peq_chat_" + oldId);
+        sessionStorage.removeItem("peq_chat_home_" + oldId);
+      }
+    } catch (_e) { /* ignore */ }
+
+    session = { studentId: "", studentName: "", nickname: "", token: "", xp: 0, level: 1 };
+    showToast("ออกจากระบบเรียบร้อยแล้ว", "success");
+    setTimeout(function () {
+      window.location.href = "Login.html";
+    }, 350);
+  }
+
+  /* ==================================================================
+   * Account Settings Modal (ตั้งชื่อเล่น + เปลี่ยนรหัสผ่าน)
+   * ================================================================== */
+  function setModalMsg(node, text, ok) {
+    if (!node) return;
+    if (!text) {
+      node.classList.add("hidden");
+      node.textContent = "";
+      return;
+    }
+    node.textContent = String(text);
+    node.className = "rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed " + (
+      ok
+        ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-200"
+        : "border-rose-400/35 bg-rose-400/10 text-rose-200"
+    );
+    node.classList.remove("hidden");
+  }
+
+  function switchAccountTab(tab) {
+    var nickBtn = el("tabNicknameBtn");
+    var pwBtn = el("tabPasswordBtn");
+    var nickForm = el("nicknameForm");
+    var pwForm = el("passwordForm");
+    var isNick = tab !== "password";
+    if (nickBtn) {
+      nickBtn.setAttribute("aria-selected", isNick ? "true" : "false");
+      nickBtn.className = isNick
+        ? "rounded-lg bg-neon-cyan/20 px-3 py-2 text-xs font-semibold text-neon-cyan transition"
+        : "rounded-lg px-3 py-2 text-xs font-medium text-slate-400 transition hover:text-white";
+    }
+    if (pwBtn) {
+      pwBtn.setAttribute("aria-selected", !isNick ? "true" : "false");
+      pwBtn.className = !isNick
+        ? "rounded-lg bg-neon-violet/25 px-3 py-2 text-xs font-semibold text-purple-200 transition"
+        : "rounded-lg px-3 py-2 text-xs font-medium text-slate-400 transition hover:text-white";
+    }
+    if (nickForm) nickForm.classList.toggle("hidden", !isNick);
+    if (pwForm) pwForm.classList.toggle("hidden", isNick);
+  }
+
+  function openAccountModal(defaultTab) {
+    if (!session.token) {
+      showToast("กรุณาเข้าสู่ระบบก่อนตั้งค่าบัญชี", "warn");
+      return;
+    }
+    var modal = el("accountModal");
+    if (!modal) return;
+    var idEl = el("accountStudentId");
+    if (idEl) idEl.textContent = "รหัสนักศึกษา: " + (session.studentId || "-");
+    var nickInput = el("nicknameInput");
+    if (nickInput) nickInput.value = session.nickname || "";
+    setModalMsg(el("nicknameMsg"), "", true);
+    setModalMsg(el("pwMsg"), "", true);
+    var pwForm = el("passwordForm");
+    if (pwForm) pwForm.reset();
+    switchAccountTab(defaultTab || "nickname");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    document.body.classList.add("modal-open");
+    setTimeout(function () {
+      var target = defaultTab === "password" ? el("currentPwInput") : el("nicknameInput");
+      if (target) target.focus();
+    }, 50);
+  }
+
+  function closeAccountModal() {
+    var modal = el("accountModal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    document.body.classList.remove("modal-open");
+  }
+
+  async function handleNicknameSubmit(event) {
+    event.preventDefault();
+    var nickInput = el("nicknameInput");
+    var saveBtn = el("nicknameSaveBtn");
+    var msgNode = el("nicknameMsg");
+    var value = nickInput ? nickInput.value.trim() : "";
+
+    if (value.length > 30) {
+      setModalMsg(msgNode, "ชื่อเล่นต้องไม่เกิน 30 ตัวอักษร", false);
+      return;
+    }
+    if (value && /^[=+\-@]/.test(value)) {
+      setModalMsg(msgNode, "ชื่อเล่นห้ามขึ้นต้นด้วยเครื่องหมาย =, +, - หรือ @", false);
+      return;
+    }
+
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "กำลังบันทึก…"; }
+    setModalMsg(msgNode, "", true);
+    try {
+      var res = await apiFetch("/api/profile/nickname", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + session.token },
+        body: { nickname: value },
+      });
+      persistProfileUpdate(res.display_name || res.student_name, res.nickname || "", res.token);
+      renderUser();
+      setModalMsg(msgNode, res.detail || "บันทึกชื่อเล่นเรียบร้อยแล้ว", true);
+      showToast(res.detail || "อัปเดตชื่อเล่นแล้ว", "success");
+    } catch (error) {
+      setModalMsg(msgNode, error.message || "บันทึกชื่อเล่นไม่สำเร็จ", false);
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "บันทึกชื่อเล่น"; }
+    }
+  }
+
+  async function handlePasswordSubmit(event) {
+    event.preventDefault();
+    var curEl = el("currentPwInput");
+    var newEl = el("newPwInput");
+    var cfmEl = el("confirmPwInput");
+    var saveBtn = el("pwSaveBtn");
+    var msgNode = el("pwMsg");
+
+    var currentPw = curEl ? curEl.value : "";
+    var newPw = newEl ? newEl.value : "";
+    var confirmPw = cfmEl ? cfmEl.value : "";
+
+    if (!currentPw) { setModalMsg(msgNode, "กรุณากรอกรหัสผ่านปัจจุบัน", false); return; }
+    if (newPw.length < 4 || newPw.length > 128) { setModalMsg(msgNode, "รหัสผ่านใหม่ต้องมีความยาว 4–128 ตัวอักษร", false); return; }
+    if (/^[=+\-@]/.test(newPw)) { setModalMsg(msgNode, "รหัสผ่านใหม่ห้ามขึ้นต้นด้วยเครื่องหมาย =, +, - หรือ @", false); return; }
+    if (newPw !== confirmPw) { setModalMsg(msgNode, "ยืนยันรหัสผ่านใหม่ไม่ตรงกัน กรุณากรอกใหม่อีกครั้ง", false); return; }
+    if (newPw === currentPw) { setModalMsg(msgNode, "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน", false); return; }
+
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "กำลังเปลี่ยนรหัสผ่าน…"; }
+    setModalMsg(msgNode, "", true);
+    try {
+      var res = await apiFetch("/api/profile/password", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + session.token },
+        body: { current_password: currentPw, new_password: newPw },
+      });
+      if (res && res.token) {
+        persistProfileUpdate(session.studentName, session.nickname, res.token);
+      }
+      if (curEl) curEl.value = "";
+      if (newEl) newEl.value = "";
+      if (cfmEl) cfmEl.value = "";
+      setModalMsg(msgNode, (res && res.detail) || "เปลี่ยนรหัสผ่านเรียบร้อยแล้ว", true);
+      showToast("เปลี่ยนรหัสผ่านเรียบร้อยแล้ว", "success");
+    } catch (error) {
+      setModalMsg(msgNode, error.message || "เปลี่ยนรหัสผ่านไม่สำเร็จ", false);
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "บันทึกรหัสผ่านใหม่"; }
+    }
+  }
+
+  /* ==================================================================
+   * Reset progress
+   * ================================================================== */
+  function confirmReset() {
+    var ok = window.confirm(
+      "ต้องการรีเซ็ตความก้าวหน้าหรือไม่?\n\n" +
+      "• ล้าง XP, Level และโค้ดที่บันทึกไว้ในเครื่องนี้\n" +
+      "• ระบบจะโหลดโค้ดตั้งต้นของบทปัจจุบันให้ใหม่\n" +
+      (session.token ? "• คะแนนที่ผ่านบนเซิร์ฟเวอร์จะยังอยู่ (กันการลบคะแนนโดยไม่ตั้งใจ)" : "")
+    );
+    if (!ok) return;
+
+    state.xp = 0;
+    state.level = 1;
+    state.completedMissions = [];
+
+    try {
+      localStorage.removeItem(progressKey());
+      for (var i = 0; i < missions.length; i += 1) {
+        localStorage.removeItem(codeKey(missions[i].id));
+      }
+      saveSessionNumbers(0, 1);
+    } catch (_e) { /* ignore */ }
+
+    persistProgress();
+    renderHud();
+    renderTabs();
+    renderBrief();
+    loadEditorForMission();
+    hideFeedback();
+    setSyncStatus("warn", session.token ? "ล้างในเครื่องแล้ว · คะแนนบนเซิร์ฟเวอร์ยังอยู่" : "รีเซ็ตในเครื่องแล้ว");
+    showToast("รีเซ็ตความก้าวหน้าเรียบร้อย", "success");
+    syncProgressWithBackend();
+  }
+
+  /* ==================================================================
+   * Init
+   * ================================================================== */
+  function readInitialLesson() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var lesson = parseInt(params.get("lesson"), 10);
+      if (Number.isInteger(lesson) && lesson >= 1 && lesson <= 6) return lesson - 1;
+    } catch (_e) { /* ignore */ }
+    return 0;
+  }
+
+  function init() {
+    var progress = loadProgress();
+    state.xp = progress.xp;
+    state.level = progress.level;
+    state.completedMissions = progress.completedMissions;
+    state.currentIndex = readInitialLesson();
+
+    renderUser();
+    renderHud();
+    renderTabs();
+    renderBrief();
+    loadEditorForMission();
+    loadChatHistory();
+    renderChatLog();
+    checkHealth();
+    if (session.token) {
+      setSyncStatus("warn", "ยังไม่ซิงก์รอบนี้");
+      hydrateProgressFromBackend();
+    }
+    updateMissionQuery();
+
+    var editor = el("codeEditor");
+    if (editor) {
+      var saveTimer = null;
+      editor.addEventListener("input", function () {
+        updateEditorStats();
+        updateDirty(true);
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveCurrentCode, 700);
+      });
+      editor.addEventListener("keydown", function (event) {
+        if (event.key === "Tab") {
+          event.preventDefault();
+          var start = editor.selectionStart;
+          var end = editor.selectionEnd;
+          editor.value = editor.value.substring(0, start) + "    " + editor.value.substring(end);
+          editor.selectionStart = editor.selectionEnd = start + 4;
+          updateEditorStats();
+          updateDirty(true);
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          runCode();
+        }
+      });
+    }
+
+    var runBtn = el("runBtn");
+    if (runBtn) runBtn.addEventListener("click", runCode);
+    var resetCode = el("resetCodeBtn");
+    if (resetCode) resetCode.addEventListener("click", function () {
+      var mission = missions[state.currentIndex];
+      if (window.confirm("คืนโค้ดตั้งต้นของบทที่ " + mission.id + " หรือไม่? (โค้ดที่เขียนไว้จะหายไป)")) {
+        var ed = el("codeEditor");
+        if (ed) ed.value = mission.code;
+        try { localStorage.removeItem(codeKey(mission.id)); } catch (_e) { /* ignore */ }
+        updateEditorStats();
+        updateDirty(false);
+        showToast("คืนโค้ดตั้งต้นบทที่ " + mission.id + " แล้ว", "success");
+      }
+    });
+    var gradeBtn = el("gradeBtn");
+    if (gradeBtn) gradeBtn.addEventListener("click", gradeCode);
+    var debugBtn = el("debugBtn");
+    if (debugBtn) debugBtn.addEventListener("click", quickDebug);
+    var clearTerm = el("clearTermBtn");
+    if (clearTerm) clearTerm.addEventListener("click", clearTerminal);
+    var clearChat = el("clearChatBtn");
+    if (clearChat) clearChat.addEventListener("click", function () {
+      chatState.history = [];
+      saveChatHistory();
+      renderChatLog();
+      showToast("ล้างประวัติแชทแล้ว", "success");
+    });
+    var sendBtn = el("chatSendBtn");
+    if (sendBtn) sendBtn.addEventListener("click", function () { sendChat(); });
+
+    var chatInput = el("chatInput");
+    if (chatInput) {
+      chatInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendChat();
+        }
+      });
+      chatInput.addEventListener("input", function () {
+        chatInput.style.height = "auto";
+        chatInput.style.height = Math.min(chatInput.scrollHeight, 96) + "px";
+      });
+    }
+
+    document.querySelectorAll(".quick-ask").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        sendChat(btn.getAttribute("data-q") || "");
+      });
+    });
+
+    var logoutBtn = el("logoutBtn");
+    if (logoutBtn) logoutBtn.addEventListener("click", handleLogout);
+
+    var userBadgeBtn = el("userBadge");
+    if (userBadgeBtn) userBadgeBtn.addEventListener("click", function () { openAccountModal("nickname"); });
+    var accountCloseBtn = el("accountCloseBtn");
+    if (accountCloseBtn) accountCloseBtn.addEventListener("click", closeAccountModal);
+    var accountModal = el("accountModal");
+    if (accountModal) accountModal.addEventListener("click", function (ev) { if (ev.target === accountModal) closeAccountModal(); });
+    var tabNick = el("tabNicknameBtn");
+    if (tabNick) tabNick.addEventListener("click", function () { switchAccountTab("nickname"); });
+    var tabPw = el("tabPasswordBtn");
+    if (tabPw) tabPw.addEventListener("click", function () { switchAccountTab("password"); });
+    var nickForm = el("nicknameForm");
+    if (nickForm) nickForm.addEventListener("submit", handleNicknameSubmit);
+    var pwForm = el("passwordForm");
+    if (pwForm) pwForm.addEventListener("submit", handlePasswordSubmit);
+    var showPw = el("showPwToggle");
+    if (showPw) showPw.addEventListener("change", function () {
+      var t = showPw.checked ? "text" : "password";
+      ["currentPwInput", "newPwInput", "confirmPwInput"].forEach(function (id) {
+        var inp = el(id);
+        if (inp) inp.type = t;
+      });
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") closeAccountModal();
+    });
+
+    var resetBtn = el("resetBtn");
+    if (resetBtn) resetBtn.addEventListener("click", confirmReset);
+
+    window.addEventListener("beforeunload", saveCurrentCode);
+    window.addEventListener("pagehide", saveCurrentCode);
+
+    // preload worker เมื่อเบราว์เซอร์พร้อม (ไม่บล็อก UI)
+    setTimeout(function () { if (!worker) createWorker(); }, 400);
+
+    // 3D Backdrop + 3D Mission Reactor
+    var ambient3d = null;
+    function boot3D() {
+      if (!window.PEQ3D) return;
+      if (!ambient3d) {
+        ambient3d = window.PEQ3D.createAmbientBackdrop(el("bg3d"));
+      }
+      if (!labReactor3d) {
+        labReactor3d = window.PEQ3D.createLabReactor3D(el("labReactor3d"));
+        syncReactor3D();
+      }
+    }
+    boot3D();
+    window.addEventListener("peq3d:ready", boot3D);
+
+    var toggle3dBtn = el("toggle3dBtn");
+    var toggle3dLabel = el("toggle3dLabel");
+    if (toggle3dBtn) {
+      toggle3dBtn.addEventListener("click", function () {
+        if (!ambient3d) return;
+        var next = !ambient3d.isEnabled();
+        ambient3d.setEnabled(next);
+        toggle3dBtn.setAttribute("aria-pressed", next ? "true" : "false");
+        if (toggle3dLabel) toggle3dLabel.textContent = next ? "3D ON" : "3D OFF";
+        toggle3dBtn.classList.toggle("text-neon-cyan", next);
+        toggle3dBtn.classList.toggle("text-slate-400", !next);
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+<script src="vendor/three.global.min.js"></script>
+<script src="scene3d.js"></script>
+</body>
+</html>
